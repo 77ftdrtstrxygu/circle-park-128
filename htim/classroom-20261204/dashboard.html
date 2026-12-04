@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>血液与循环 · 教师智能数据看板</title>
+    <style>
+        :root {
+            --bg: #1a1d23;
+            --card: #252930;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --blue: #38bdf8;
+            --red: #f87171;
+            --green: #4ade80;
+            --orange: #f97316;
+            --yellow: #facc15;
+            --purple: #a855f7;
+            --border: #334155;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            --radius: 8px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            color: var(--blue);
+        }
+
+        .refresh-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+            color: var(--muted);
+        }
+
+        .refresh-status {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--red);
+            animation: pulse 2s infinite;
+        }
+
+        .refresh-status.ready {
+            background: var(--green);
+        }
+
+        .refresh-status.error {
+            background: var(--red);
+            animation: none;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .error-alert {
+            background: rgba(248, 113, 113, 0.1);
+            border: 1px solid var(--red);
+            border-radius: var(--radius);
+            padding: 15px;
+            margin-bottom: 20px;
+            color: var(--red);
+        }
+
+        .debug-info {
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid var(--blue);
+            border-radius: var(--radius);
+            padding: 10px;
+            margin-bottom: 20px;
+            font-size: 0.8rem;
+            color: var(--blue);
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        /* 标签页导航 */
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            padding: 10px 20px;
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            font-size: 1rem;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab-btn.active {
+            color: var(--blue);
+            border-bottom-color: var(--blue);
+        }
+
+        .tab-btn:hover {
+            color: var(--text);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: var(--radius);
+            padding: 20px;
+            box-shadow: var(--shadow);
+            border-left: 4px solid var(--blue);
+        }
+
+        .card.nut-card {
+            border-left-color: var(--orange);
+        }
+
+        .card.dig-card {
+            border-left-color: var(--blue);
+        }
+
+        .card.analysis-card {
+            border-left-color: var(--purple);
+        }
+
+        .card h3 {
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card h3 i {
+            font-style: normal;
+            font-size: 0.9rem;
+        }
+
+        .metric {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: var(--text);
+        }
+
+        .metric-sub {
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        .radar-container {
+            grid-column: 1 / -1;
+            padding: 20px;
+        }
+
+        .radar-wrap {
+            max-width: 800px;
+            margin: 0 auto;
+            text-align: center;
+        }
+
+        .radar-wrap h3 {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: var(--blue);
+        }
+
+        #radarCanvas {
+            background: var(--card);
+            border-radius: var(--radius);
+            padding: 10px;
+        }
+
+        .table-container {
+            grid-column: 1 / -1;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .table-container table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .table-container th,
+        .table-container td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .table-container th {
+            background: rgba(30, 41, 59, 0.5);
+            font-size: 0.9rem;
+            color: var(--blue);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .table-container td {
+            font-size: 0.85rem;
+        }
+
+        .score-high {
+            color: var(--green);
+        }
+
+        .score-medium {
+            color: var(--orange);
+        }
+
+        .score-low {
+            color: var(--red);
+        }
+
+        .btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+
+        .btn-danger {
+            background: rgba(248, 113, 113, 0.2);
+            color: var(--red);
+            border: 1px solid var(--red);
+        }
+
+        .btn-danger:hover {
+            background: var(--red);
+            color: white;
+        }
+
+        .btn-primary {
+            background: var(--blue);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #0ea5e9;
+        }
+
+        .btn-purple {
+            background: var(--purple);
+            color: white;
+            margin-left: 10px;
+        }
+
+        .btn-purple:hover {
+            background: #9333ea;
+        }
+
+        .loading {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(26, 29, 35, 0.9);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+            font-size: 1.2rem;
+            color: var(--blue);
+        }
+
+        /* 单题分析样式 */
+        .question-card {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: var(--radius);
+            border-left: 3px solid var(--blue);
+        }
+
+        .question-card.nut {
+            border-left-color: var(--orange);
+        }
+
+        .question-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .question-title {
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .question-score {
+            display: flex;
+            gap: 15px;
+            font-size: 0.9rem;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 8px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            transition: width 0.3s;
+        }
+
+        .progress-fill.high {
+            background: var(--green);
+        }
+
+        .progress-fill.medium {
+            background: var(--orange);
+        }
+
+        .progress-fill.low {
+            background: var(--red);
+        }
+
+        .option-stats {
+            margin-top: 10px;
+            font-size: 0.85rem;
+        }
+
+        .option-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 0;
+        }
+
+        .option-correct {
+            color: var(--green);
+            font-weight: 600;
+        }
+
+        /* 板块汇总样式 */
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .summary-card {
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: var(--radius);
+            padding: 15px;
+        }
+
+        .summary-card h4 {
+            margin-bottom: 10px;
+            color: var(--blue);
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 5px;
+        }
+
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            font-size: 0.9rem;
+        }
+
+        /* 智能分析样式 */
+        .analysis-section {
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .analysis-section:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .analysis-section h4 {
+            margin-bottom: 12px;
+            color: var(--purple);
+            font-size: 1.1rem;
+        }
+
+        .analysis-item {
+            margin: 8px 0;
+            padding-left: 15px;
+            position: relative;
+        }
+
+        .analysis-item::before {
+            content: "•";
+            position: absolute;
+            left: 0;
+            color: var(--blue);
+        }
+
+        .warning {
+            color: var(--red);
+            font-weight: 600;
+        }
+
+        .attention {
+            color: var(--orange);
+            font-weight: 600;
+        }
+
+        .good {
+            color: var(--green);
+            font-weight: 600;
+        }
+
+        .teaching-suggestion {
+            background: rgba(168, 85, 247, 0.1);
+            border-left: 3px solid var(--purple);
+            padding: 12px 15px;
+            border-radius: 4px;
+            margin-top: 15px;
+        }
+
+        .teaching-suggestion h5 {
+            color: var(--purple);
+            margin-bottom: 8px;
+        }
+
+        .copy-btn {
+            margin-top: 20px;
+            text-align: right;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .metric {
+                font-size: 2rem;
+            }
+
+            .tabs {
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 加载遮罩 -->
+    <div class="loading" id="loading">数据加载中...</div>
+
+    <!-- 头部 -->
+    <div class="header">
+        <h1>血液与循环 · 教师智能数据看板</h1>
+        <div class="refresh-info">
+            <span class="refresh-status" id="refreshStatus"></span>
+            <span>最后刷新：<span id="lastRefresh">--:--:--</span> | 每10秒自动刷新</span>
+            <button class="btn btn-primary" onclick="initData()">手动刷新</button>
+        </div>
+    </div>
+
+    <!-- 错误提示区域 -->
+    <div id="errorAlert" class="error-alert" style="display: none;"></div>
+
+    <!-- 调试信息区域 -->
+    <div id="debugInfo" class="debug-info" style="display: none;">
+        <strong>调试信息：</strong><br>
+        <div id="debugContent"></div>
+    </div>
+
+    <!-- 标签页导航 -->
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('overview')">📊 总览</button>
+        <button class="tab-btn" onclick="switchTab('analysis')">🧠 智能分析</button>
+        <button class="tab-btn" onclick="switchTab('questions')">📝 单题分析</button>
+        <button class="tab-btn" onclick="switchTab('summary')">📈 板块汇总</button>
+        <button class="tab-btn" onclick="switchTab('students')">👥 学生详情</button>
+        <button class="tab-btn" onclick="toggleDebug()">🔧 调试模式</button>
+    </div>
+
+    <!-- 总览标签页 -->
+    <div class="tab-content active" id="tab-overview">
+        <div class="dashboard-grid">
+            <!-- 提交人数 -->
+            <div class="card">
+                <h3><i>📊</i> 总提交人数</h3>
+                <div class="metric" id="totalSubmissions">0</div>
+                <div class="metric-sub">参与答题的学生总数</div>
+            </div>
+
+            <!-- 总分平均分 -->
+            <div class="card">
+                <h3><i>🎯</i> 总分平均分</h3>
+                <div class="metric" id="totalAvgScore">0</div>
+                <div class="metric-sub">满分60分 | 正确率 <span id="totalAccuracy">0</span>%</div>
+            </div>
+
+            <!-- 基础知识平均分 -->
+            <div class="card nut-card">
+                <h3><i>🩸</i> 基础知识平均分</h3>
+                <div class="metric" id="nutAvgScore">0</div>
+                <div class="metric-sub">满分30分 | 正确率 <span id="nutAccuracy">0</span>%</div>
+            </div>
+
+            <!-- 核心循环平均分 -->
+            <div class="card dig-card">
+                <h3><i>🧬</i> 核心循环平均分</h3>
+                <div class="metric" id="digAvgScore">0</div>
+                <div class="metric-sub">满分30分 | 正确率 <span id="digAccuracy">0</span>%</div>
+            </div>
+
+            <!-- 知识点雷达图 -->
+            <div class="card radar-container">
+                <div class="radar-wrap">
+                    <h3>知识点掌握情况汇总（全体学生）</h3>
+                    <canvas id="radarCanvas" width="800" height="400"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 智能分析标签页 -->
+    <div class="tab-content" id="tab-analysis">
+        <div class="card analysis-card">
+            <h3><i>🧠</i> 实时教学分析报告</h3>
+            <div id="analysisReport"></div>
+            <div class="copy-btn">
+                <button class="btn btn-purple" onclick="copyAnalysisReport()">📋 一键复制分析报告</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 单题分析标签页 -->
+    <div class="tab-content" id="tab-questions">
+        <div class="card table-container">
+            <h3><i>📝</i> 每道题答题情况详情（按正确率从低到高排序）</h3>
+            <div id="questionAnalysis"></div>
+        </div>
+    </div>
+
+    <!-- 板块汇总标签页 -->
+    <div class="tab-content" id="tab-summary">
+        <div class="card">
+            <h3><i>📈</i> 多维度板块汇总分析</h3>
+            
+            <!-- 模块汇总 -->
+            <h4 style="margin: 20px 0 10px; color: var(--orange);">🩸 基础知识模块汇总</h4>
+            <div class="summary-grid" id="nutSummary"></div>
+            
+            <h4 style="margin: 20px 0 10px; color: var(--blue);">🧬 核心循环模块汇总</h4>
+            <div class="summary-grid" id="digSummary"></div>
+            
+            <!-- 题型汇总 -->
+            <h4 style="margin: 20px 0 10px; color: var(--yellow);">📋 题型汇总</h4>
+            <div class="summary-grid" id="typeSummary"></div>
+            
+            <!-- 知识点汇总 -->
+            <h4 style="margin: 20px 0 10px; color: var(--green);">🧠 知识点汇总</h4>
+            <div class="summary-grid" id="conceptSummary"></div>
+        </div>
+    </div>
+
+    <!-- 学生详情标签页 -->
+    <div class="tab-content" id="tab-students">
+        <div class="card table-container">
+            <h3><i>👥</i> 学生答题详情（点击删除按钮可移除测试数据）</h3>
+            <table id="studentTable">
+                <thead>
+                    <tr>
+                        <th>姓名</th>
+                        <th>班级</th>
+                        <th>学号</th>
+                        <th>总分</th>
+                        <th>基础知识</th>
+                        <th>核心循环</th>
+                        <th>提交时间</th>
+                        <th>正确率</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="studentTableBody">
+                    <!-- 动态渲染学生数据 -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // ✅ 已修复：GET_DATA_API_URL改为血液与循环的正确地址
+        const SUBMIT_API_URL = 'https://quickform.cn/api/3yte1rsgiy';
+        const GET_DATA_API_URL = 'https://quickform.cn/api/3yte1rsgiy/all';
+        const REFRESH_INTERVAL = 10000;
+        let debugMode = false;
+
+        // 题目配置（与学生端完全一致）
+        const QUESTIONS = {
+            qa1: { title: '动脉的定义', type: 'mc', max: 2, module: 'found', concept: '心脏结构', correct: 'c', 
+                errorAnalysis: '学生容易混淆"动脉/静脉"的定义和"含氧量"，误认为动脉都流含氧血' },
+            qa2: { title: '肺动脉里流的血', type: 'mc', max: 2, module: 'found', concept: '心脏结构', correct: 'b',
+                errorAnalysis: '学生容易受"动脉流含氧血"的错误观念影响，忘记肺动脉是例外' },
+            qa3: { title: '哺乳动物红细胞无核的意义', type: 'mc', max: 2, module: 'found', concept: '血液成分', correct: 'b',
+                errorAnalysis: '学生容易误认为这是退化，而不理解是功能特化' },
+            qa4: { title: '心脏舒张期血液回流的力量', type: 'mc', max: 2, module: 'found', concept: '心脏结构', correct: 'b',
+                errorAnalysis: '学生容易误认为心脏舒张是主动吸入，而不知道主要是静脉血压的作用' },
+            qa5: { title: '血浆白蛋白的主要功能', type: 'mc', max: 2, module: 'found', concept: '血液成分', correct: 'c',
+                errorAnalysis: '学生容易混淆各种血浆蛋白的功能' },
+            qa7a: { title: '左心室壁厚的原因', type: 'judge', max: 3, module: 'found', concept: '心脏结构', correct: 'true',
+                errorAnalysis: '学生不理解心室壁厚度与后负荷的关系' },
+            qa7b: { title: '右心室壁薄的原因', type: 'judge', max: 2, module: 'found', concept: '心脏结构', correct: 'true',
+                errorAnalysis: '同上' },
+            qa8: { title: '毛细血管作为交换界面的根本原因', type: 'mc', max: 5, module: 'found', concept: '血管', correct: 'c',
+                errorAnalysis: '学生容易只看到"壁薄"，而忽略"总截面积大导致流速慢"这一关键' },
+            qa9a: { title: '第一心音的产生', type: 'judge', max: 3, module: 'found', concept: '心脏结构', correct: 'true',
+                errorAnalysis: '学生容易误认为心音是心肌收缩产生的' },
+            qa9b: { title: '心音的本质', type: 'judge', max: 2, module: 'found', concept: '心脏结构', correct: 'false',
+                errorAnalysis: '同上' },
+            a6: { title: '体循环路径填空', type: 'fb', max: 5, module: 'found', concept: '路径',
+                errorAnalysis: '学生容易记错体循环和肺循环的路径，混淆动脉和静脉' },
+            qb1: { title: '昆虫开放循环的演化原因', type: 'mc', max: 2, module: 'core', concept: '演化', correct: 'b',
+                errorAnalysis: '学生容易用"低等/高等"的错误观念解释演化现象' },
+            qb2: { title: '心脏腔数增加的演化驱动力', type: 'mc', max: 2, module: 'core', concept: '演化', correct: 'b',
+                errorAnalysis: '学生容易混淆相关关系和因果关系，认为是体型或水生陆生驱动的' },
+            qb3: { title: '毛细血管血流速度慢的根本原因', type: 'mc', max: 2, module: 'core', concept: '血管', correct: 'c',
+                errorAnalysis: '学生不理解流体力学中流速与横截面积的关系' },
+            qb4: { title: '静脉瓣的主要功能', type: 'mc', max: 2, module: 'core', concept: '血管', correct: 'b',
+                errorAnalysis: '学生容易误认为静脉瓣能加速血液流动' },
+            qb5: { title: '两栖类三腔心的最大缺陷', type: 'mc', max: 5, module: 'core', concept: '演化', correct: 'b',
+                errorAnalysis: '学生不理解混合血对供氧效率的影响' },
+            qb6a: { title: '长期卧床病人突然站立头晕的原因', type: 'judge', max: 3, module: 'core', concept: '血管', correct: 'true',
+                errorAnalysis: '学生不理解骨骼肌泵在静脉回流中的作用' },
+            qb6b: { title: '静脉瓣的功能', type: 'judge', max: 2, module: 'core', concept: '血管', correct: 'false',
+                errorAnalysis: '同上' },
+            qb7: { title: '大象心率慢的根本原因', type: 'mc', max: 5, module: 'core', concept: '约束推理', correct: 'b',
+                errorAnalysis: '学生容易从表面现象解释，而不理解代谢率和心输出量的关系' },
+            qb8: { title: '小型恒温动物循环系统特征', type: 'mc', max: 4, module: 'core', concept: '迁移', correct: 'c',
+                errorAnalysis: '学生不会运用拉普拉斯定律分析血管壁张力' },
+            qb9: { title: '体型与心率的关系', type: 'judge', max: 3, module: 'core', concept: '约束推理', correct: 'true',
+                errorAnalysis: '学生不理解体型-代谢率-心率之间的关系' }
+        };
+
+        const CONCEPTS = ['心脏结构', '血管', '血液成分', '路径', '演化', '约束推理', '迁移'];
+        
+        // 知识点映射
+        const Q_MAP = {
+            qa1: '心脏结构', qa2: '心脏结构', qa3: '血液成分', qa4: '心脏结构', qa5: '血液成分',
+            qa7a: '心脏结构', qa7b: '心脏结构', qa8: '血管', qa9a: '心脏结构', qa9b: '心脏结构',
+            a6: '路径',
+            qb1: '演化', qb2: '演化', qb3: '血管', qb4: '血管', qb5: '演化',
+            qb6a: '血管', qb6b: '血管', qb7: '约束推理', qb8: '迁移', qb9: '约束推理'
+        };
+
+        // 教学建议库
+        const TEACHING_SUGGESTIONS = {
+            '心脏结构': '建议通过心脏模型或动画展示心脏的结构和工作过程，重点区分动脉/静脉的定义',
+            '血管': '建议用流体力学实验演示"横截面积与流速的关系"，直观理解毛细血管的特点',
+            '血液成分': '建议用表格对比各种血细胞和血浆蛋白的功能，帮助学生区分记忆',
+            '路径': '建议让学生画图表示体循环和肺循环的路径，加深理解',
+            '演化': '重点纠正"低等/高等"的错误演化观念，强调"结构与功能相适应"',
+            '约束推理': '引导学生运用已知的物理和化学知识分析生物现象，培养科学思维',
+            '迁移': '让学生运用所学知识推断不同动物的循环系统特征，培养迁移应用能力'
+        };
+
+        // 存储隐藏的测试数据ID
+        let hiddenSubmissions = JSON.parse(localStorage.getItem('hiddenSubmissions_blood') || '[]');
+
+        // DOM元素
+        const loadingEl = document.getElementById('loading');
+        const refreshStatusEl = document.getElementById('refreshStatus');
+        const lastRefreshEl = document.getElementById('lastRefresh');
+        const errorAlertEl = document.getElementById('errorAlert');
+        const debugInfoEl = document.getElementById('debugInfo');
+        const debugContentEl = document.getElementById('debugContent');
+        const analysisReportEl = document.getElementById('analysisReport');
+        
+        // 总览页面元素
+        const totalSubmissionsEl = document.getElementById('totalSubmissions');
+        const totalAvgScoreEl = document.getElementById('totalAvgScore');
+        const totalAccuracyEl = document.getElementById('totalAccuracy');
+        const nutAvgScoreEl = document.getElementById('nutAvgScore');
+        const nutAccuracyEl = document.getElementById('nutAccuracy');
+        const digAvgScoreEl = document.getElementById('digAvgScore');
+        const digAccuracyEl = document.getElementById('digAccuracy');
+        const radarCanvasEl = document.getElementById('radarCanvas');
+        const radarCtx = radarCanvasEl.getContext('2d');
+        
+        // 其他页面元素
+        const studentTableBodyEl = document.getElementById('studentTableBody');
+        const questionAnalysisEl = document.getElementById('questionAnalysis');
+        const nutSummaryEl = document.getElementById('nutSummary');
+        const digSummaryEl = document.getElementById('digSummary');
+        const typeSummaryEl = document.getElementById('typeSummary');
+        const conceptSummaryEl = document.getElementById('conceptSummary');
+
+        // ✅ 新增：API地址验证，防止数据串
+        function validateAPIConfig() {
+            const expectedTaskId = '3yte1rsgiy';
+            const actualTaskId = GET_DATA_API_URL.split('/')[4];
+            
+            if (actualTaskId !== expectedTaskId) {
+                console.error(`❌ API地址错误！预期：${expectedTaskId}，实际：${actualTaskId}`);
+                showError(`API地址配置错误！当前连接到错误的数据库，数据会串到其他章节。请检查GET_DATA_API_URL是否正确。`);
+                return false;
+            }
+            
+            console.log('✅ API地址验证通过');
+            return true;
+        }
+
+        // 调试日志函数
+        function debugLog(message, data) {
+            if (!debugMode) return;
+            const timestamp = new Date().toLocaleTimeString();
+            let log = `[${timestamp}] ${message}`;
+            if (data) {
+                log += `: ${JSON.stringify(data, null, 2)}`;
+            }
+            debugContentEl.innerHTML += log + '<br>';
+            debugContentEl.scrollTop = debugContentEl.scrollHeight;
+        }
+
+        // 切换调试模式
+        function toggleDebug() {
+            debugMode = !debugMode;
+            debugInfoEl.style.display = debugMode ? 'block' : 'none';
+            if (debugMode) {
+                debugLog('调试模式已开启');
+                validateAPIConfig(); // 开启调试时自动验证API
+            }
+        }
+
+        // 格式化时间
+        function formatTime(date) {
+            return date.toTimeString().split(' ')[0];
+        }
+
+        // 格式化日期时间
+        function formatDateTime(timeStr) {
+            if (!timeStr) return '未知';
+            try {
+                const date = new Date(timeStr);
+                return `${date.toLocaleDateString()} ${date.toLocaleTimeString()}`;
+            } catch (e) {
+                return timeStr;
+            }
+        }
+
+        // 获取分数等级样式
+        function getScoreClass(score, max) {
+            if (typeof score !== 'number' || typeof max !== 'number' || max === 0) return 'score-low';
+            const pct = score / max;
+            if (pct >= 0.8) return 'score-high';
+            if (pct >= 0.6) return 'score-medium';
+            return 'score-low';
+        }
+
+        // 获取进度条样式
+        function getProgressClass(pct) {
+            if (pct >= 0.8) return 'high';
+            if (pct >= 0.6) return 'medium';
+            return 'low';
+        }
+
+        // 显示错误信息
+        function showError(message) {
+            errorAlertEl.textContent = `❌ 错误：${message}`;
+            errorAlertEl.style.display = 'block';
+            refreshStatusEl.classList.remove('ready');
+            refreshStatusEl.classList.add('error');
+            debugLog('错误', message);
+        }
+
+        // 隐藏错误信息
+        function hideError() {
+            errorAlertEl.style.display = 'none';
+            refreshStatusEl.classList.remove('error');
+        }
+
+        // 关闭加载遮罩
+        function closeLoading() {
+            loadingEl.style.display = 'none';
+            refreshStatusEl.classList.add('ready');
+            lastRefreshEl.textContent = formatTime(new Date());
+        }
+
+        // 切换标签页
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            event.target.classList.add('active');
+            debugLog('切换到标签页', tabName);
+        }
+
+        // 隐藏/删除测试数据
+        function hideSubmission(index) {
+            if (confirm('确定要隐藏这条数据吗？刷新页面后会重新显示，如需永久删除请联系API管理员')) {
+                hiddenSubmissions.push(index);
+                localStorage.setItem('hiddenSubmissions_blood', JSON.stringify(hiddenSubmissions));
+                debugLog('隐藏数据', index);
+                initData(); // 重新加载数据
+            }
+        }
+
+        // 一键复制分析报告
+        function copyAnalysisReport() {
+            const reportText = document.getElementById('analysisReport').innerText;
+            navigator.clipboard.writeText(reportText).then(() => {
+                alert('✅ 分析报告已复制到剪贴板');
+            }).catch(() => {
+                alert('❌ 复制失败，请手动复制');
+            });
+        }
+
+        // ==============================================
+        // 智能教学分析报告生成
+        // ==============================================
+        function generateAnalysisReport(metrics) {
+            if (metrics.totalSubmissions === 0) {
+                return '<p style="text-align: center; color: var(--muted);">暂无答题数据，无法生成分析报告</p>';
+            }
+
+            let report = '';
+
+            // 1. 整体学情总结
+            const overallLevel = metrics.totalAccuracy >= 80 ? '优秀' : 
+                                metrics.totalAccuracy >= 60 ? '良好' : '待提高';
+            const overallColor = metrics.totalAccuracy >= 80 ? 'good' : 
+                                 metrics.totalAccuracy >= 60 ? 'attention' : 'warning';
+            
+            report += `
+            <div class="analysis-section">
+                <h4>📊 整体学情总结</h4>
+                <div class="analysis-item">本次检测共 <strong>${metrics.totalSubmissions}</strong> 名学生参与，班级平均分为 <strong class="${overallColor}">${metrics.totalAvgScore}/60</strong>，整体正确率 <strong class="${overallColor}">${metrics.totalAccuracy}%</strong>，掌握情况 <strong class="${overallColor}">${overallLevel}</strong>。</div>
+                <div class="analysis-item">基础知识模块平均分 <strong class="${getScoreClass(metrics.nutAvgScore, 30)}">${metrics.nutAvgScore}/30</strong>（正确率${metrics.nutAccuracy}%），核心循环模块平均分 <strong class="${getScoreClass(metrics.digAvgScore, 30)}">${metrics.digAvgScore}/30</strong>（正确率${metrics.digAccuracy}%）。</div>
+            `;
+
+            if (metrics.nutAccuracy > metrics.digAccuracy + 10) {
+                report += `<div class="analysis-item warning">⚠️ 核心循环模块掌握情况明显弱于基础知识模块，建议重点复习演化、约束推理等相关内容。</div>`;
+            } else if (metrics.digAccuracy > metrics.nutAccuracy + 10) {
+                report += `<div class="analysis-item attention">⚠️ 基础知识模块掌握情况弱于核心循环模块，建议补充心脏结构、血管功能等基础知识点。</div>`;
+            }
+
+            report += '</div>';
+
+            // 2. 薄弱知识点预警
+            const weakConcepts = Object.entries(metrics.conceptStats)
+                .filter(([_, data]) => data.accuracy < 60)
+                .sort((a, b) => a[1].accuracy - b[1].accuracy);
+            
+            const criticalConcepts = weakConcepts.filter(([_, data]) => data.accuracy < 50);
+
+            report += `
+            <div class="analysis-section">
+                <h4>⚠️ 薄弱知识点预警</h4>
+            `;
+
+            if (criticalConcepts.length > 0) {
+                report += `<div class="analysis-item warning">🚨 严重薄弱知识点（正确率<50%）：${criticalConcepts.map(([c, d]) => `${c}(${d.accuracy}%)`).join('、')}。这些知识点需要立即重点讲解！</div>`;
+            }
+
+            if (weakConcepts.length > 0) {
+                report += `<div class="analysis-item attention">📌 需关注知识点（正确率<60%）：${weakConcepts.map(([c, d]) => `${c}(${d.accuracy}%)`).join('、')}。建议安排专项练习。</div>`;
+            } else {
+                report += `<div class="analysis-item good">✅ 所有知识点掌握情况良好，没有明显薄弱环节。</div>`;
+            }
+
+            report += '</div>';
+
+            // 3. 重点题目讲解建议
+            const weakQuestions = Object.values(metrics.questionStats)
+                .filter(q => q.accuracy < 60)
+                .sort((a, b) => a.accuracy - b.accuracy)
+                .slice(0, 5); // 取正确率最低的5道题
+
+            report += `
+            <div class="analysis-section">
+                <h4>📝 重点题目讲解建议</h4>
+            `;
+
+            if (weakQuestions.length > 0) {
+                weakQuestions.forEach((q, index) => {
+                    report += `
+                    <div class="analysis-item">
+                        <strong>${index + 1}. ${q.qid.toUpperCase()} ${q.title}</strong>（正确率 <strong class="warning">${q.accuracy}%</strong>）
+                        <br>
+                        <span style="color: var(--muted);">常见错误：${QUESTIONS[q.qid].errorAnalysis}</span>
+                    </div>
+                    `;
+                });
+            } else {
+                report += `<div class="analysis-item good">✅ 所有题目正确率均在60%以上，学生整体掌握良好。</div>`;
+            }
+
+            report += '</div>';
+
+            // 4. 题型掌握情况分析
+            const mcAccuracy = (metrics.moduleStats.found.mc.accuracy + metrics.moduleStats.core.mc.accuracy) / 2;
+            const judgeAccuracy = (metrics.moduleStats.found.judge.accuracy + metrics.moduleStats.core.judge.accuracy) / 2;
+            const fbAccuracy = metrics.moduleStats.found.fb.accuracy;
+
+            report += `
+            <div class="analysis-section">
+                <h4>📋 题型掌握情况分析</h4>
+                <div class="analysis-item">单选题平均正确率：<strong class="${getScoreClass(Math.round(mcAccuracy), 100)}">${Math.round(mcAccuracy)}%</strong></div>
+                <div class="analysis-item">判断题平均正确率：<strong class="${getScoreClass(Math.round(judgeAccuracy), 100)}">${Math.round(judgeAccuracy)}%</strong></div>
+                <div class="analysis-item">填空题平均正确率：<strong class="${getScoreClass(Math.round(fbAccuracy), 100)}">${Math.round(fbAccuracy)}%</strong></div>
+            `;
+
+            if (fbAccuracy < mcAccuracy - 15) {
+                report += `<div class="analysis-item warning">⚠️ 填空题正确率显著低于其他题型，说明学生对基础知识的记忆不够准确，建议加强核心概念的背诵和默写。</div>`;
+            } else if (judgeAccuracy < mcAccuracy - 10) {
+                report += `<div class="analysis-item attention">⚠️ 判断题正确率较低，说明学生对概念的理解不够透彻，容易混淆相似概念。</div>`;
+            } else {
+                report += `<div class="analysis-item good">✅ 三种题型掌握情况均衡，学生基础知识和应用能力都比较扎实。</div>`;
+            }
+
+            report += '</div>';
+
+            // 5. 分层教学建议
+            const scores = metrics.validStudents.map(s => s.score);
+            const excellentCount = scores.filter(s => s >= 48).length; // 80%以上
+            const goodCount = scores.filter(s => s >= 36 && s < 48).length; // 60-79%
+            const poorCount = scores.filter(s => s < 36).length; // 60%以下
+
+            report += `
+            <div class="analysis-section">
+                <h4>👥 分层教学建议</h4>
+                <div class="analysis-item"><strong class="good">优秀生（≥48分）：${excellentCount}人</strong>（占比${Math.round(excellentCount/metrics.totalSubmissions*100)}%）。建议布置拓展性任务，如探究不同动物的循环系统适应特征。</div>
+                <div class="analysis-item"><strong class="attention">中等生（36-47分）：${goodCount}人</strong>（占比${Math.round(goodCount/metrics.totalSubmissions*100)}%）。建议针对薄弱知识点进行专项辅导，加强错题分析。</div>
+                <div class="analysis-item"><strong class="warning">待提高生（<36分）：${poorCount}人</strong>（占比${Math.round(poorCount/metrics.totalSubmissions*100)}%）。建议从基础知识抓起，重点掌握心脏结构、体循环肺循环路径等核心内容。</div>
+            </div>
+            `;
+
+            // 6. 针对性教学建议
+            if (weakConcepts.length > 0) {
+                report += `
+                <div class="teaching-suggestion">
+                    <h5>💡 课堂教学调整建议</h5>
+                    <p>根据本次检测结果，建议下节课重点讲解以下内容：</p>
+                    <ul>
+                `;
+                
+                weakConcepts.slice(0, 3).forEach(([concept, _]) => {
+                    report += `<li><strong>${concept}：</strong>${TEACHING_SUGGESTIONS[concept]}</li>`;
+                });
+
+                report += `
+                    </ul>
+                    <p style="margin-top: 10px;">建议用15-20分钟讲解重点错题，然后安排10分钟的针对性练习，最后进行课堂小结。</p>
+                </div>
+                `;
+            }
+
+            return report;
+        }
+
+        // ==============================================
+        // 核心功能1：获取数据
+        // ==============================================
+        async function fetchData() {
+            try {
+                hideError();
+                refreshStatusEl.classList.remove('ready');
+                
+                // 页面加载时自动验证API
+                validateAPIConfig();
+                
+                const response = await fetch(GET_DATA_API_URL, {
+                    method: 'GET',
+                    cache: 'no-cache'
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`API请求失败，状态码：${response.status}`);
+                }
+                
+                const data = await response.json();
+                debugLog('获取到API数据', data);
+                
+                if (!data || typeof data !== 'object') {
+                    throw new Error('API返回的数据格式不正确');
+                }
+                
+                return data;
+            } catch (error) {
+                console.error('❌ 数据获取失败:', error);
+                showError(`数据获取失败：${error.message}。请检查API地址是否正确，或稍后重试。`);
+                return null;
+            } finally {
+                closeLoading();
+            }
+        }
+
+        // ==============================================
+        // 核心功能2：计算所有统计指标
+        // ==============================================
+        function calculateAllMetrics(students) {
+            if (!Array.isArray(students) || students.length === 0) {
+                debugLog('没有有效学生数据');
+                return getEmptyMetrics();
+            }
+
+            // 过滤隐藏的数据
+            const validStudents = students.filter((s, index) => !hiddenSubmissions.includes(index));
+            debugLog('有效学生数量', validStudents.length);
+
+            if (validStudents.length === 0) {
+                debugLog('所有数据都被隐藏');
+                return getEmptyMetrics();
+            }
+
+            // 1. 基础指标计算
+            const basicMetrics = calculateBasicMetrics(validStudents);
+            debugLog('基础指标计算完成', basicMetrics);
+            
+            // 2. 单题统计
+            const questionStats = calculateQuestionStats(validStudents);
+            debugLog('单题统计计算完成', questionStats);
+            
+            // 3. 板块汇总
+            const moduleStats = calculateModuleStats(validStudents, questionStats);
+            debugLog('板块汇总计算完成', moduleStats);
+            
+            // 4. 知识点统计
+            const conceptStats = calculateConceptStats(validStudents, questionStats);
+            debugLog('知识点统计计算完成', conceptStats);
+
+            return {
+                ...basicMetrics,
+                questionStats,
+                moduleStats,
+                conceptStats,
+                validStudents
+            };
+        }
+
+        // 获取空指标对象
+        function getEmptyMetrics() {
+            return {
+                totalSubmissions: 0,
+                totalAvgScore: 0,
+                totalAccuracy: 0,
+                nutAvgScore: 0,
+                nutAccuracy: 0,
+                digAvgScore: 0,
+                digAccuracy: 0,
+                questionStats: {},
+                moduleStats: {
+                    found: { total: 30, earned: 0, avg: 0, accuracy: 0, 
+                        mc: { total: 10, earned: 0, avg: 0, accuracy: 0 }, 
+                        judge: { total: 10, earned: 0, avg: 0, accuracy: 0 },
+                        fb: { total: 5, earned: 0, avg: 0, accuracy: 0 } },
+                    core: { total: 30, earned: 0, avg: 0, accuracy: 0,
+                        mc: { total: 18, earned: 0, avg: 0, accuracy: 0 },
+                        judge: { total: 8, earned: 0, avg: 0, accuracy: 0 },
+                        fb: { total: 0, earned: 0, avg: 0, accuracy: 0 } }
+                },
+                conceptStats: CONCEPTS.reduce((acc, c) => ({ ...acc, [c]: { earned: 0, max: 0, accuracy: 0, avg: 0 } }), {}),
+                validStudents: []
+            };
+        }
+
+        // 计算基础指标
+        function calculateBasicMetrics(students) {
+            const totalScores = students.map(s => s.score || 0);
+            const nutScores = students.map(s => s.nutScore || 0); // 基础知识得分
+            const digScores = students.map(s => s.digScore || 0); // 核心循环得分
+
+            const totalSubmissions = students.length;
+            const totalAvgScore = Math.round(totalScores.reduce((a, b) => a + b, 0) / totalSubmissions);
+            const totalAccuracy = Math.round((totalAvgScore / 60) * 100);
+            
+            const nutAvgScore = Math.round(nutScores.reduce((a, b) => a + b, 0) / totalSubmissions);
+            const nutAccuracy = Math.round((nutAvgScore / 30) * 100);
+            
+            const digAvgScore = Math.round(digScores.reduce((a, b) => a + b, 0) / totalSubmissions);
+            const digAccuracy = Math.round((digAvgScore / 30) * 100);
+
+            return {
+                totalSubmissions,
+                totalAvgScore,
+                totalAccuracy,
+                nutAvgScore,
+                nutAccuracy,
+                digAvgScore,
+                digAccuracy
+            };
+        }
+
+        // 计算单题统计
+        function calculateQuestionStats(students) {
+            const stats = {};
+            
+            // 初始化每个题目的统计
+            Object.keys(QUESTIONS).forEach(qid => {
+                stats[qid] = {
+                    qid: qid,
+                    ...QUESTIONS[qid],
+                    totalStudents: students.length,
+                    totalEarned: 0,
+                    maxScore: QUESTIONS[qid].max,
+                    avgScore: 0,
+                    accuracy: 0,
+                    fullScoreCount: 0,
+                    zeroScoreCount: 0
+                };
+            });
+
+            // 遍历所有学生的答题数据
+            students.forEach((student, studentIndex) => {
+                debugLog(`处理学生${studentIndex + 1}数据`, student);
+                
+                // 处理questionScores
+                if (student.questionScores) {
+                    Object.keys(student.questionScores).forEach(qid => {
+                        if (!stats[qid]) {
+                            debugLog(`未知题目ID: ${qid}`);
+                            return;
+                        }
+                        
+                        const score = Number(student.questionScores[qid]) || 0;
+                        stats[qid].totalEarned += score;
+                        
+                        if (score === stats[qid].maxScore) stats[qid].fullScoreCount++;
+                        if (score === 0) stats[qid].zeroScoreCount++;
+                        
+                        debugLog(`题目${qid}得分: ${score}/${stats[qid].maxScore}`);
+                    });
+                } else {
+                    debugLog(`学生${studentIndex + 1}没有questionScores数据`);
+                }
+            });
+
+            // 计算平均分和正确率
+            Object.keys(stats).forEach(qid => {
+                const q = stats[qid];
+                if (q.totalStudents > 0) {
+                    q.avgScore = (q.totalEarned / q.totalStudents).toFixed(1);
+                    q.accuracy = Math.round((q.totalEarned / (q.maxScore * q.totalStudents)) * 100);
+                }
+            });
+
+            return stats;
+        }
+
+        // 计算板块汇总
+        function calculateModuleStats(students, questionStats) {
+            const modules = {
+                found: { total: 30, earned: 0, 
+                    mc: { total: 10, earned: 0 }, 
+                    judge: { total: 10, earned: 0 },
+                    fb: { total: 5, earned: 0 } },
+                core: { total: 30, earned: 0,
+                    mc: { total: 18, earned: 0 },
+                    judge: { total: 8, earned: 0 },
+                    fb: { total: 0, earned: 0 } }
+            };
+
+            // 按模块和题型汇总得分
+            Object.keys(questionStats).forEach(qid => {
+                const q = questionStats[qid];
+                const module = q.module;
+                const type = q.type;
+                
+                modules[module].earned += q.totalEarned;
+                modules[module][type].earned += q.totalEarned;
+                debugLog(`题目${qid}贡献到${module}模块${type}题型: ${q.totalEarned}分`);
+            });
+
+            // 计算平均分和正确率
+            const totalStudents = students.length;
+            Object.keys(modules).forEach(module => {
+                const m = modules[module];
+                
+                m.avg = totalStudents > 0 ? Math.round(m.earned / totalStudents) : 0;
+                m.accuracy = (m.total * totalStudents) > 0 ? Math.round((m.earned / (m.total * totalStudents)) * 100) : 0;
+                
+                // 计算各题型的平均分和正确率
+                ['mc', 'judge', 'fb'].forEach(type => {
+                    if (m[type].total > 0) {
+                        m[type].avg = totalStudents > 0 ? (m[type].earned / totalStudents).toFixed(1) : 0;
+                        m[type].accuracy = (m[type].total * totalStudents) > 0 ? Math.round((m[type].earned / (m[type].total * totalStudents)) * 100) : 0;
+                    }
+                });
+            });
+
+            return modules;
+        }
+
+        // 计算知识点统计
+        function calculateConceptStats(students, questionStats) {
+            const stats = CONCEPTS.reduce((acc, c) => ({ ...acc, [c]: { earned: 0, max: 0 } }), {});
+            
+            Object.keys(questionStats).forEach(qid => {
+                const q = questionStats[qid];
+                const concept = Q_MAP[qid];
+                if (!stats[concept]) {
+                    debugLog(`未知知识点: ${concept}`);
+                    return;
+                }
+                
+                stats[concept].earned += q.totalEarned;
+                stats[concept].max += q.maxScore * q.totalStudents;
+                debugLog(`题目${qid}贡献到知识点${concept}: ${q.totalEarned}/${q.maxScore * q.totalStudents}`);
+            });
+
+            // 计算正确率和平均分
+            const totalStudents = students.length;
+            Object.keys(stats).forEach(concept => {
+                const s = stats[concept];
+                s.accuracy = s.max > 0 ? Math.round((s.earned / s.max) * 100) : 0;
+                s.avg = totalStudents > 0 ? (s.earned / totalStudents).toFixed(1) : 0;
+            });
+
+            return stats;
+        }
+
+        // ==============================================
+        // 渲染函数
+        // ==============================================
+        // 渲染基础指标
+        function renderBasicMetrics(metrics) {
+            totalSubmissionsEl.textContent = metrics.totalSubmissions;
+            totalAvgScoreEl.textContent = `${metrics.totalAvgScore}/60`;
+            totalAccuracyEl.textContent = metrics.totalAccuracy;
+            
+            nutAvgScoreEl.textContent = `${metrics.nutAvgScore}/30`;
+            nutAccuracyEl.textContent = metrics.nutAccuracy;
+            
+            digAvgScoreEl.textContent = `${metrics.digAvgScore}/30`;
+            digAccuracyEl.textContent = metrics.digAccuracy;
+            debugLog('基础指标渲染完成');
+        }
+
+        // 渲染雷达图
+        function renderRadar(conceptStats) {
+            if (!radarCtx) return;
+            
+            const ctx = radarCtx;
+            const w = radarCanvasEl.width;
+            const h = radarCanvasEl.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const r = Math.min(cx, cy) - 40;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 绘制背景网格
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1;
+            
+            for (let ring = 0.2; ring <= 1; ring += 0.2) {
+                ctx.beginPath();
+                for (let i = 0; i < CONCEPTS.length; i++) {
+                    const ang = -Math.PI / 2 + (2 * Math.PI / CONCEPTS.length) * i;
+                    const x = cx + r * ring * Math.cos(ang);
+                    const y = cy + r * ring * Math.sin(ang);
+                    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                }
+                ctx.closePath();
+                ctx.stroke();
+            }
+
+            // 绘制轴线
+            for (let i = 0; i < CONCEPTS.length; i++) {
+                const ang = -Math.PI / 2 + (2 * Math.PI / CONCEPTS.length) * i;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(cx + r * Math.cos(ang), cy + r * Math.sin(ang));
+                ctx.strokeStyle = '#475569';
+                ctx.stroke();
+            }
+
+            // 计算知识点掌握率
+            const values = CONCEPTS.map(concept => {
+                const s = conceptStats[concept];
+                return s.max > 0 ? s.earned / s.max : 0;
+            });
+            const pcts = values.map(v => Math.round(v * 100));
+
+            // 绘制雷达图填充区域
+            ctx.beginPath();
+            for (let i = 0; i < CONCEPTS.length; i++) {
+                const ang = -Math.PI / 2 + (2 * Math.PI / CONCEPTS.length) * i;
+                const x = cx + r * values[i] * Math.cos(ang);
+                const y = cy + r * values[i] * Math.sin(ang);
+                i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+            ctx.fill();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // 绘制数据点
+            for (let i = 0; i < CONCEPTS.length; i++) {
+                const ang = -Math.PI / 2 + (2 * Math.PI / CONCEPTS.length) * i;
+                const x = cx + r * values[i] * Math.cos(ang);
+                const y = cy + r * values[i] * Math.sin(ang);
+                ctx.beginPath();
+                ctx.arc(x, y, 5, 0, 2 * Math.PI);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fill();
+            }
+
+            // 绘制知识点标签
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '14px "Microsoft YaHei","PingFang SC",sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            
+            for (let i = 0; i < CONCEPTS.length; i++) {
+                const ang = -Math.PI / 2 + (2 * Math.PI / CONCEPTS.length) * i;
+                const x = cx + (r + 30) * Math.cos(ang);
+                const y = cy + (r + 30) * Math.sin(ang);
+                ctx.fillText(`${CONCEPTS[i]} ${pcts[i]}%`, x, y);
+            }
+            debugLog('雷达图渲染完成');
+        }
+
+        // 渲染学生列表
+        function renderStudentList(students) {
+            studentTableBodyEl.innerHTML = '';
+
+            if (!Array.isArray(students) || students.length === 0) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = '<td colspan="9" style="text-align:center; color:var(--muted);">暂无学生答题数据</td>';
+                studentTableBodyEl.appendChild(tr);
+                return;
+            }
+
+            students.forEach((student, index) => {
+                if (!student) return;
+                
+                const score = student.score || 0;
+                const nutScore = student.nutScore || 0;
+                const digScore = student.digScore || 0;
+                const accuracy = Math.round((score / 60) * 100);
+                
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${student.stuName || '未知'}</td>
+                    <td>${student.stuClass || '未知'}</td>
+                    <td>${student.stuId || '未知'}</td>
+                    <td class="${getScoreClass(score, 60)}">${score}/60</td>
+                    <td class="${getScoreClass(nutScore, 30)}">${nutScore}/30</td>
+                    <td class="${getScoreClass(digScore, 30)}">${digScore}/30</td>
+                    <td>${formatDateTime(student.time)}</td>
+                    <td class="${getScoreClass(accuracy, 100)}">${accuracy}%</td>
+                    <td><button class="btn btn-danger" onclick="hideSubmission(${index})">隐藏</button></td>
+                `;
+                studentTableBodyEl.appendChild(tr);
+            });
+            debugLog('学生列表渲染完成');
+        }
+
+        // 渲染单题分析
+        function renderQuestionAnalysis(questionStats) {
+            questionAnalysisEl.innerHTML = '';
+
+            if (Object.keys(questionStats).length === 0) {
+                questionAnalysisEl.innerHTML = '<p style="color: var(--muted); text-align: center;">暂无题目数据</p>';
+                return;
+            }
+
+            // 按正确率排序，正确率低的排在前面
+            const sortedQuestions = Object.values(questionStats).sort((a, b) => a.accuracy - b.accuracy);
+            debugLog('排序后的题目', sortedQuestions.map(q => `${q.qid}: ${q.accuracy}%`));
+
+            sortedQuestions.forEach(q => {
+                const pct = q.accuracy / 100;
+                const progressClass = getProgressClass(pct);
+                
+                let html = `
+                <div class="question-card ${q.module === 'found' ? 'nut' : ''}">
+                    <div class="question-header">
+                        <div class="question-title">${q.qid.toUpperCase()}. ${q.title}</div>
+                        <div class="question-score">
+                            <span>平均分: ${q.avgScore}/${q.maxScore}</span>
+                            <span>正确率: ${q.accuracy}%</span>
+                            <span>满分: ${q.fullScoreCount}人</span>
+                            <span>零分: ${q.zeroScoreCount}人</span>
+                        </div>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill ${progressClass}" style="width: ${q.accuracy}%"></div>
+                    </div>
+                    <div style="margin-top: 8px; font-size: 0.85rem; color: var(--muted);">
+                        <strong>常见错误：</strong>${q.errorAnalysis}
+                    </div>
+                `;
+
+                html += '</div>';
+                questionAnalysisEl.innerHTML += html;
+            });
+            debugLog('单题分析渲染完成');
+        }
+
+        // 渲染板块汇总
+        function renderModuleSummary(moduleStats, conceptStats) {
+            // 基础知识模块
+            const found = moduleStats.found;
+            nutSummaryEl.innerHTML = `
+                <div class="summary-card">
+                    <h4>整体情况</h4>
+                    <div class="summary-item"><span>平均分</span><span class="${getScoreClass(found.avg, 30)}">${found.avg}/30</span></div>
+                    <div class="summary-item"><span>正确率</span><span>${found.accuracy}%</span></div>
+                </div>
+                <div class="summary-card">
+                    <h4>单选题（10分）</h4>
+                    <div class="summary-item"><span>平均分</span><span>${found.mc.avg}/10</span></div>
+                    <div class="summary-item"><span>正确率</span><span>${found.mc.accuracy}%</span></div>
+                </div>
+                <div class="summary-card">
+                    <h4>判断题（10分）</h4>
+                    <div class="summary-item"><span>平均分</span><span>${found.judge.avg}/10</span></div>
+                    <div class="summary-item"><span>正确率</span><span>${found.judge.accuracy}%</span></div>
+                </div>
+                <div class="summary-card">
+                    <h4>填空题（5分）</h4>
+                    <div class="summary-item"><span>平均分</span><span>${found.fb.avg}/5</span></div>
+                    <div class="summary-item"><span>正确率</span><span>${found.fb.accuracy}%</span></div>
+                </div>
+            `;
+
+            // 核心循环模块
+            const core = moduleStats.core;
+            digSummaryEl.innerHTML = `
+                <div class="summary-card">
+                    <h4>整体情况</h4>
+                    <div class="summary-item"><span>平均分</span><span class="${getScoreClass(core.avg, 30)}">${core.avg}/30</span></div>
+                    <div class="summary-item"><span>正确率</span><span>${core.accuracy}%</span></div>
+                </div>
+                <div class="summary-card">
+                    <h4>单选题（18分）</h4>
+                    <div class="summary-item"><span>平均分</span><span>${core.mc.avg}/18</span></div>
+                    <div class="summary-item"><span>正确率</span><span>${core.mc.accuracy}%</span></div>
+                </div>
+                <div class="summary-card">
+                    <h4>判断题（8分）</h4>
+                    <div class="summary-item"><span>平均分</span><span>${core.judge.avg}/8</span></div>
+                    <div class="summary-item"><span>正确率</span><span>${core.judge.accuracy}%</span></div>
+                </div>
+            `;
+
+            // 题型汇总
+            const totalStudents = moduleStats.found.totalStudents || 0;
+            const totalMcEarned = found.mc.earned + core.mc.earned;
+            const totalMcMax = 28 * totalStudents;
+            const totalJudgeEarned = found.judge.earned + core.judge.earned;
+            const totalJudgeMax = 18 * totalStudents;
+            const totalFbEarned = found.fb.earned + core.fb.earned;
+            const totalFbMax = 5 * totalStudents;
+            
+            const totalMcAvg = totalStudents > 0 ? (totalMcEarned / totalStudents).toFixed(1) : 0;
+            const totalJudgeAvg = totalStudents > 0 ? (totalJudgeEarned / totalStudents).toFixed(1) : 0;
+            const totalFbAvg = totalStudents > 0 ? (totalFbEarned / totalStudents).toFixed(1) : 0;
+            const totalMcAcc = totalMcMax > 0 ? Math.round((totalMcEarned / totalMcMax) * 100) : 0;
+            const totalJudgeAcc = totalJudgeMax > 0 ? Math.round((totalJudgeEarned / totalJudgeMax) * 100) : 0;
+            const totalFbAcc = totalFbMax > 0 ? Math.round((totalFbEarned / totalFbMax) * 100) : 0;
+
+            typeSummaryEl.innerHTML = `
+                <div class="summary-card">
+                    <h4>单选题（共28分）</h4>
+                    <div class="summary-item"><span>总得分</span><span>${totalMcEarned}/${totalMcMax}</span></div>
+                    <div class="summary-item"><span>平均分</span><span>${totalMcAvg}/28</span></div>
+                    <div class="summary-item"><span>正确率</span><span>${totalMcAcc}%</span></div>
+                </div>
+                <div class="summary-card">
+                    <h4>判断题（共18分）</h4>
+                    <div class="summary-item"><span>总得分</span><span>${totalJudgeEarned}/${totalJudgeMax}</span></div>
+                    <div class="summary-item"><span>平均分</span><span>${totalJudgeAvg}/18</span></div>
+                    <div class="summary-item"><span>正确率</span><span>${totalJudgeAcc}%</span></div>
+                </div>
+                <div class="summary-card">
+                    <h4>填空题（共5分）</h4>
+                    <div class="summary-item"><span>总得分</span><span>${totalFbEarned}/${totalFbMax}</span></div>
+                    <div class="summary-item"><span>平均分</span><span>${totalFbAvg}/5</span></div>
+                    <div class="summary-item"><span>正确率</span><span>${totalFbAcc}%</span></div>
+                </div>
+                <div class="summary-card">
+                    <h4>题型对比</h4>
+                    <div class="summary-item"><span>单选vs判断vs填空</span><span>${totalMcAcc}% vs ${totalJudgeAcc}% vs ${totalFbAcc}%</span></div>
+                </div>
+            `;
+
+            // 知识点汇总（按正确率排序）
+            const sortedConcepts = Object.entries(conceptStats).sort((a, b) => a[1].accuracy - b[1].accuracy);
+            let conceptHtml = '';
+            sortedConcepts.forEach(([concept, data]) => {
+                conceptHtml += `
+                <div class="summary-card">
+                    <h4>${concept}</h4>
+                    <div class="summary-item"><span>平均分</span><span>${data.avg}</span></div>
+                    <div class="summary-item"><span>正确率</span><span class="${getScoreClass(data.accuracy, 100)}">${data.accuracy}%</span></div>
+                </div>
+                `;
+            });
+            conceptSummaryEl.innerHTML = conceptHtml;
+            debugLog('板块汇总渲染完成');
+        }
+
+        // 初始化&刷新数据
+        async function initData() {
+            debugContentEl.innerHTML = ''; // 清空调试信息
+            const data = await fetchData();
+            if (!data) return;
+
+            const students = data.submissions || [];
+            const metrics = calculateAllMetrics(students);
+            
+            // 渲染所有页面
+            renderBasicMetrics(metrics);
+            renderRadar(metrics.conceptStats);
+            renderStudentList(metrics.validStudents);
+            renderQuestionAnalysis(metrics.questionStats);
+            renderModuleSummary(metrics.moduleStats, metrics.conceptStats);
+            
+            // 生成并渲染智能分析报告
+            analysisReportEl.innerHTML = generateAnalysisReport(metrics);
+            
+            debugLog('所有数据渲染完成');
+        }
+
+        // 初始加载
+        initData();
+
+        // 定时自动刷新
+        setInterval(initData, REFRESH_INTERVAL);
+    </script>
+</body>
+</html>

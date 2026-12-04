@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>心血管血液循环交互式教学系统</title>
+    
+    <!-- Tailwind CSS for layout structure -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts for Apple-like typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+    <!-- Import Map for Three.js -->
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://fastly.jsdelivr.net/npm/three@0.181.1/build/three.module.js",
+        "three/addons/": "https://fastly.jsdelivr.net/npm/three@0.181.1/examples/jsm/"
+      }
+    }
+    </script>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f5f5f7;
+            color: #1d1d1f;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Glassmorphism styling */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.04);
+        }
+
+        /* Custom scrollbar for control panels */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 10px;
+        }
+
+        /* Active segmented button state */
+        .segmented-btn.active {
+            background-color: #ffffff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            color: #0071e3;
+            font-weight: 500;
+        }
+
+        /* Interactive step nodes */
+        .step-node.active {
+            background-color: #0071e3;
+            border-color: #0071e3;
+            box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.2);
+        }
+
+        /* 3D Projected Labels */
+        .anatomy-label {
+            position: absolute;
+            pointer-events: none;
+            transition: opacity 0.3s ease, transform 0.1s ease-out;
+            z-index: 10;
+        }
+        .label-content {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(0, 0, 0, 0.08);
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 500;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        .label-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+        .label-dot.red { background-color: #ff453a; }
+        .label-dot.blue { background-color: #0071e3; }
+        .label-dot.mixed { background-color: #af52de; }
+
+        /* Custom slider style */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #e5e5ea;
+            height: 4px;
+            border-radius: 2px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #0071e3;
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative">
+
+    <!-- 3D Canvas Container -->
+    <div id="canvas-container" class="w-full h-full absolute inset-0 z-0"></div>
+
+    <!-- 2D Label Overlay Container -->
+    <div id="label-container" class="absolute inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+    <!-- UI Header (Left Top) -->
+    <header class="absolute top-6 left-6 z-20 flex items-center gap-3 pointer-events-auto">
+        <div class="glass-panel px-4 py-3 rounded-2xl flex items-center gap-3">
+            <img id="brand-logo" src="https://hammerath.cn/favicon.3675c77b.ico" alt="Hammerath" class="w-6 h-6 object-contain opacity-80" onerror="this.style.display='none'">
+            <div class="flex flex-col">
+                <span class="text-xs uppercase tracking-wider text-gray-400 font-semibold">Hammerath Science</span>
+                <span class="text-sm font-semibold tracking-tight text-gray-800">心血管血液循环交互系统</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- UI Control Panel (Right Top) -->
+    <aside class="absolute top-6 right-6 z-20 w-80 glass-panel rounded-3xl p-5 flex flex-col gap-5 pointer-events-auto max-h-[calc(100vh-120px)] overflow-y-auto custom-scrollbar">
+        <!-- Playback State -->
+        <div class="flex flex-col gap-2">
+            <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">模拟状态</label>
+            <div class="flex gap-2">
+                <button id="btn-play" class="flex-1 py-2 px-4 rounded-xl bg-[#0071e3] text-white text-xs font-medium hover:bg-[#0077ed] transition-all flex items-center justify-center gap-2">
+                    <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    <span>暂停模拟</span>
+                </button>
+                <button id="btn-reset" class="py-2 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs font-medium transition-all flex items-center justify-center">
+                    重置视角
+                </button>
+            </div>
+        </div>
+
+        <hr class="border-gray-200/60">
+
+        <!-- Physiological Parameters -->
+        <div class="flex flex-col gap-4">
+            <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">生理参数调节</label>
+            
+            <div class="flex flex-col gap-2">
+                <div class="flex justify-between text-xs">
+                    <span class="text-gray-600">心率 (BPM)</span>
+                    <span id="val-bpm" class="font-semibold text-gray-800">75 BPM</span>
+                </div>
+                <input id="slider-bpm" type="range" min="40" max="160" value="75" step="5">
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <div class="flex justify-between text-xs">
+                    <span class="text-gray-600">血流速度</span>
+                    <span id="val-speed" class="font-semibold text-gray-800">1.0x</span>
+                </div>
+                <input id="slider-speed" type="range" min="0.2" max="3.0" value="1.0" step="0.1">
+            </div>
+        </div>
+
+        <hr class="border-gray-200/60">
+
+        <!-- View Filter Mode -->
+        <div class="flex flex-col gap-2">
+            <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">循环通路过滤</label>
+            <div class="flex bg-gray-100/80 p-1 rounded-xl gap-1">
+                <button data-mode="all" class="segmented-btn active flex-1 py-1.5 text-center text-xs rounded-lg text-gray-500 hover:text-gray-800 transition-all">全部</button>
+                <button data-mode="pulmonary" class="segmented-btn flex-1 py-1.5 text-center text-xs rounded-lg text-gray-500 hover:text-gray-800 transition-all">肺循环</button>
+                <button data-mode="systemic" class="segmented-btn flex-1 py-1.5 text-center text-xs rounded-lg text-gray-500 hover:text-gray-800 transition-all">体循环</button>
+            </div>
+        </div>
+
+        <hr class="border-gray-200/60">
+
+        <!-- Display Options -->
+        <div class="flex flex-col gap-3">
+            <label class="text-xs font-semibold text-gray-400 uppercase tracking-wider">显示配置</label>
+            <div class="flex items-center justify-between text-xs">
+                <span class="text-gray-600 font-medium">显示解剖标签</span>
+                <button id="toggle-labels" class="w-10 h-6 bg-[#0071e3] rounded-full p-1 transition-all duration-300 relative">
+                    <span class="block w-4 h-4 bg-white rounded-full transition-transform duration-300 translate-x-4"></span>
+                </button>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+                <span class="text-gray-600 font-medium">血液氧合色彩</span>
+                <button id="toggle-color" class="w-10 h-6 bg-[#0071e3] rounded-full p-1 transition-all duration-300 relative">
+                    <span class="block w-4 h-4 bg-white rounded-full transition-transform duration-300 translate-x-4"></span>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- UI Left Bottom Tour Panel (Relocated to left side to prevent overlap) -->
+    <footer class="absolute bottom-6 left-6 z-20 w-80 glass-panel rounded-3xl p-5 flex flex-col gap-4 pointer-events-auto">
+        <!-- Interactive Step Timeline -->
+        <div class="flex justify-between items-center relative px-2">
+            <div class="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-0.5 bg-gray-200 -z-10"></div>
+            <div id="timeline-progress" class="absolute left-6 top-1/2 -translate-y-1/2 h-0.5 bg-[#0071e3] -z-10 transition-all duration-500" style="width: 0%;"></div>
+            
+            <button data-step="0" class="step-node active w-6 h-6 rounded-full bg-white border-2 border-gray-300 flex items-center justify-center text-[10px] font-semibold text-gray-500 hover:border-[#0071e3] transition-all">1</button>
+            <button data-step="1" class="step-node w-6 h-6 rounded-full bg-white border-2 border-gray-300 flex items-center justify-center text-[10px] font-semibold text-gray-500 hover:border-[#0071e3] transition-all">2</button>
+            <button data-step="2" class="step-node w-6 h-6 rounded-full bg-white border-2 border-gray-300 flex items-center justify-center text-[10px] font-semibold text-gray-500 hover:border-[#0071e3] transition-all">3</button>
+            <button data-step="3" class="step-node w-6 h-6 rounded-full bg-white border-2 border-gray-300 flex items-center justify-center text-[10px] font-semibold text-gray-500 hover:border-[#0071e3] transition-all">4</button>
+            <button data-step="4" class="step-node w-6 h-6 rounded-full bg-white border-2 border-gray-300 flex items-center justify-center text-[10px] font-semibold text-gray-500 hover:border-[#0071e3] transition-all">5</button>
+            <button data-step="5" class="step-node w-6 h-6 rounded-full bg-white border-2 border-gray-300 flex items-center justify-center text-[10px] font-semibold text-gray-500 hover:border-[#0071e3] transition-all">6</button>
+        </div>
+
+        <!-- Step Description Text -->
+        <div class="flex flex-col gap-1 min-h-[72px] justify-center px-2">
+            <h3 id="step-title" class="text-sm font-semibold text-gray-800">1. 整体循环概览</h3>
+            <p id="step-desc" class="text-xs text-gray-500 leading-relaxed">心血管系统由体循环 and 肺循环组成，形成完美的闭环双循环通路。点击下方步骤探索血液流动的微观过程。</p>
+        </div>
+
+        <!-- Navigation Buttons -->
+        <div class="flex justify-between items-center border-t border-gray-200/60 pt-3">
+            <button id="btn-prev" class="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 text-xs font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+                上一步
+            </button>
+            <button id="btn-next" class="px-4 py-2 rounded-xl bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs font-medium transition-all">
+                下一步
+            </button>
+        </div>
+    </footer>
+
+    <!-- Three.js Pipeline -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- State Management ---
+        const state = {
+            isPlaying: true,
+            bpm: 75,
+            speed: 1.0,
+            viewMode: 'all', // 'all', 'pulmonary', 'systemic'
+            showLabels: true,
+            useOxygenColor: true,
+            currentStep: 0
+        };
+
+        // --- DOM Elements Cache ---
+        let dom = {};
+        function initDOMAndEvents() {
+            dom.container = document.getElementById('canvas-container');
+            dom.labelContainer = document.getElementById('label-container');
+            dom.btnPlay = document.getElementById('btn-play');
+            dom.btnReset = document.getElementById('btn-reset');
+            
+            dom.sliderBpm = document.getElementById('slider-bpm');
+            dom.valBpm = document.getElementById('val-bpm');
+            dom.sliderSpeed = document.getElementById('slider-speed');
+            dom.valSpeed = document.getElementById('val-speed');
+            
+            dom.modeButtons = document.querySelectorAll('[data-mode]');
+            dom.toggleLabels = document.getElementById('toggle-labels');
+            dom.toggleColor = document.getElementById('toggle-color');
+            
+            dom.stepNodes = document.querySelectorAll('.step-node');
+            dom.stepTitle = document.getElementById('step-title');
+            dom.stepDesc = document.getElementById('step-desc');
+            dom.btnPrev = document.getElementById('btn-prev');
+            dom.btnNext = document.getElementById('btn-next');
+            dom.timelineProgress = document.getElementById('timeline-progress');
+
+            // Play/Pause
+            dom.btnPlay?.addEventListener('click', () => {
+                state.isPlaying = !state.isPlaying;
+                if (dom.btnPlay) {
+                    dom.btnPlay.innerHTML = state.isPlaying ? 
+                        `<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg><span>暂停模拟</span>` :
+                        `<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>启动模拟</span>`;
+                }
+            });
+
+            // Reset Camera
+            dom.btnReset?.addEventListener('click', () => {
+                triggerCameraTransition(tourSteps[state.currentStep].camPos, tourSteps[state.currentStep].camLookAt);
+            });
+
+            // BPM Slider
+            dom.sliderBpm?.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value);
+                state.bpm = val;
+                if (dom.valBpm) dom.valBpm.innerText = `${val} BPM`;
+            });
+
+            // Speed Slider
+            dom.sliderSpeed?.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                state.speed = val;
+                if (dom.valSpeed) dom.valSpeed.innerText = `${val.toFixed(1)}x`;
+            });
+
+            // View Mode Segmented Buttons
+            dom.modeButtons.forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const mode = e.target.getAttribute('data-mode');
+                    if (!mode) return;
+                    state.viewMode = mode;
+                    dom.modeButtons.forEach(b => b.classList.remove('active'));
+                    e.target.classList.add('active');
+                    updateViewFilter();
+                });
+            });
+
+            // Show Labels Toggle
+            dom.toggleLabels?.addEventListener('click', () => {
+                state.showLabels = !state.showLabels;
+                const dot = dom.toggleLabels.querySelector('span');
+                if (state.showLabels) {
+                    dom.toggleLabels.classList.replace('bg-gray-300', 'bg-[#0071e3]');
+                    dot?.classList.replace('translate-x-0', 'translate-x-4');
+                } else {
+                    dom.toggleLabels.classList.replace('bg-[#0071e3]', 'bg-gray-300');
+                    dot?.classList.replace('translate-x-4', 'translate-x-0');
+                }
+                updateLabelsVisibility();
+            });
+
+            // Oxygen Color Toggle
+            dom.toggleColor?.addEventListener('click', () => {
+                state.useOxygenColor = !state.useOxygenColor;
+                const dot = dom.toggleColor.querySelector('span');
+                if (state.useOxygenColor) {
+                    dom.toggleColor.classList.replace('bg-gray-300', 'bg-[#0071e3]');
+                    dot?.classList.replace('translate-x-0', 'translate-x-4');
+                } else {
+                    dom.toggleColor.classList.replace('bg-[#0071e3]', 'bg-gray-300');
+                    dot?.classList.replace('translate-x-4', 'translate-x-0');
+                }
+            });
+
+            // Tour Steps
+            dom.stepNodes.forEach(node => {
+                node.addEventListener('click', (e) => {
+                    const step = parseInt(e.target.getAttribute('data-step') || '0');
+                    goToStep(step);
+                });
+            });
+
+            dom.btnPrev?.addEventListener('click', () => {
+                if (state.currentStep > 0) goToStep(state.currentStep - 1);
+            });
+
+            dom.btnNext?.addEventListener('click', () => {
+                if (state.currentStep < tourSteps.length - 1) goToStep(state.currentStep + 1);
+            });
+        }
+
+        // --- Educational Tour Sequence (Camera LookAt shifted slightly right to center the model in the remaining space) ---
+        const tourSteps = [
+            {
+                title: "1. 双循环整体概览",
+                desc: "心血管系统由体循环和肺循环组成，形成完美的闭环双循环通路。血液连续不断地流动，在肺部获得氧气，在全身释放氧气。",
+                camPos: new THREE.Vector3(0.5, 0, 15),
+                camLookAt: new THREE.Vector3(0.5, 0, 0)
+            },
+            {
+                title: "2. 右心系统 (去氧血收集)",
+                desc: "来自全身组织器官的去氧血（蓝色）通过上、下腔静脉回流入**右心房**，随后经三尖瓣进入**右心室**。右心室收缩将血液泵入肺动脉。",
+                camPos: new THREE.Vector3(-2.9, -0.68, 7.5),
+                camLookAt: new THREE.Vector3(-0.5, -0.2, 0.2)
+            },
+            {
+                title: "3. 肺部气体交换 (毛细血管网)",
+                desc: "去氧血流经**肺部毛细血管网**。在此处，红细胞排出二氧化碳并吸收氧气，血液由暗蓝色转变为鲜红色的动脉血，经肺静脉流回左心。",
+                camPos: new THREE.Vector3(0.5, 2.45, 10.2),
+                camLookAt: new THREE.Vector3(0.5, 1.0, -0.8)
+            },
+            {
+                title: "4. 左心系统 (充氧血泵出)",
+                desc: "富含氧气的动脉血（红色）流入**左心房**，经二尖瓣进入**左心室**。左心室拥有极厚的心肌壁，能强力收缩将血液泵入主动脉。",
+                camPos: new THREE.Vector3(3.9, -0.68, 7.5),
+                camLookAt: new THREE.Vector3(1.3, -0.2, 0.2)
+            },
+            {
+                title: "5. 体循环 (全身氧气输送)",
+                desc: "动脉血经**主动脉**及其分支流向全身各器官组织。在组织毛细血管处释放氧气，吸收代谢废物，再次变为去氧血，返回右心房。",
+                camPos: new THREE.Vector3(0.5, -1.36, 13.0),
+                camLookAt: new THREE.Vector3(0.5, -1.0, 0)
+            },
+            {
+                title: "6. 动态生理总结",
+                desc: "双循环确保了生命的持续运转。您可以通过右侧控制面板调节心率(BPM)或改变流速，观察不同生理应激状态下的循环代偿表现。",
+                camPos: new THREE.Vector3(0.5, 0, 15),
+                camLookAt: new THREE.Vector3(0.5, 0, 0)
+            }
+        ];
+
+        function goToStep(stepIndex) {
+            state.currentStep = stepIndex;
+            
+            // Update UI Nodes
+            dom.stepNodes.forEach((node, idx) => {
+                if (idx <= stepIndex) {
+                    node.classList.add('active');
+                } else {
+                    node.classList.remove('active');
+                }
+            });
+
+            // Update Progress Line
+            const progressPercent = (stepIndex / (tourSteps.length - 1)) * 100;
+            if (dom.timelineProgress) dom.timelineProgress.style.width = `${progressPercent}%`;
+
+            // Update Text
+            if (dom.stepTitle) dom.stepTitle.innerText = tourSteps[stepIndex].title;
+            if (dom.stepDesc) dom.stepDesc.innerText = tourSteps[stepIndex].desc;
+
+            // Update Buttons State
+            if (dom.btnPrev) dom.btnPrev.disabled = (stepIndex === 0);
+            if (dom.btnNext) {
+                if (stepIndex === tourSteps.length - 1) {
+                    dom.btnNext.innerText = "重新开始";
+                } else {
+                    dom.btnNext.innerText = "下一步";
+                }
+            }
+
+            // Trigger Camera Transition
+            const step = tourSteps[stepIndex];
+            triggerCameraTransition(step.camPos, step.camLookAt);
+
+            // Auto switch view filter mode to highlight step context
+            if (stepIndex === 1) {
+                switchViewMode('pulmonary');
+            } else if (stepIndex === 3) {
+                switchViewMode('systemic');
+            } else if (stepIndex === 4) {
+                switchViewMode('systemic');
+            } else if (stepIndex === 2) {
+                switchViewMode('pulmonary');
+            } else {
+                switchViewMode('all');
+            }
+        }
+
+        function switchViewMode(mode) {
+            state.viewMode = mode;
+            dom.modeButtons.forEach(btn => {
+                if (btn.getAttribute('data-mode') === mode) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+            updateViewFilter();
+        }
+
+        // --- Three.js Engine Setup ---
+        let scene, camera, renderer, controls;
+        let clock;
+        let targetCameraPos = new THREE.Vector3(0.5, 0, 15);
+        let targetCameraLookAt = new THREE.Vector3(0.5, 0, 0);
+        let currentCameraLookAt = new THREE.Vector3(0.5, 0, 0);
+
+        // Core Anatomy Groups
+        let heartGroup, vesselsGroup, organsGroup;
+        let leftAtrium, leftVentricle, rightAtrium, rightVentricle, septum;
+        let tricuspidValve, mitralValve, pulmonaryValve, aorticValve;
+
+        // Particle System
+        let particleCount = 360;
+        let particlesInstancedMesh;
+        let particlesData = [];
+
+        // Paths definitions
+        let curves = {};
+
+        // Anatomy Labels Definitions
+        const labelsData = [
+            { id: 'ra', text: '右心房 (RA)', pos: new THREE.Vector3(-1.2, 0.6, 0.2), type: 'blue' },
+            { id: 'rv', text: '右心室 (RV)', pos: new THREE.Vector3(-0.7, -0.8, 0.4), type: 'blue' },
+            { id: 'la', text: '左心房 (LA)', pos: new THREE.Vector3(1.2, 0.6, 0.2), type: 'red' },
+            { id: 'lv', text: '左心室 (LV)', pos: new THREE.Vector3(0.7, -0.9, 0.4), type: 'red' },
+            { id: 'aorta', text: '主动脉弓 (Aorta)', pos: new THREE.Vector3(-0.2, 2.2, 0.4), type: 'red' },
+            { id: 'pa', text: '肺动脉 (PA)', pos: new THREE.Vector3(-0.2, 1.0, 0.5), type: 'blue' },
+            { id: 'svc', text: '上腔静脉 (SVC)', pos: new THREE.Vector3(-1.4, 2.4, -0.2), type: 'blue' },
+            { id: 'ivc', text: '下腔静脉 (IVC)', pos: new THREE.Vector3(-1.4, -2.4, -0.2), type: 'blue' },
+            { id: 'lung-l', text: '左肺毛细血管', pos: new THREE.Vector3(3.5, 1.2, -0.8), type: 'mixed' },
+            { id: 'lung-r', text: '右肺毛细血管', pos: new THREE.Vector3(-3.5, 1.2, -0.8), type: 'mixed' },
+            { id: 'cap-u', text: '上身毛细血管', pos: new THREE.Vector3(0, 4.2, 0), type: 'mixed' },
+            { id: 'cap-l', text: '下身毛细血管', pos: new THREE.Vector3(0, -4.2, 0), type: 'mixed' }
+        ];
+
+        function createScene() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color('#f5f5f7');
+            scene.fog = new THREE.FogExp2('#f5f5f7', 0.04);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.copy(targetCameraPos);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.0;
+            dom.container.appendChild(renderer.domElement);
+
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 3;
+            controls.maxDistance = 25;
+            controls.enablePan = true;
+
+            clock = new THREE.Clock();
+
+            // Ground grid to establish space
+            const gridHelper = new THREE.GridHelper(30, 30, 0xe5e7eb, 0xf3f4f6);
+            gridHelper.position.y = -5.5;
+            scene.add(gridHelper);
+        }
+
+        function setupLights() {
+            const ambientLight = new THREE.AmbientLight('#ffffff', 1.2);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight('#ffffff', 1.8);
+            dirLight.position.set(5, 12, 8);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 25;
+            dirLight.shadow.camera.left = -6;
+            dirLight.shadow.camera.right = 6;
+            dirLight.shadow.camera.top = 6;
+            dirLight.shadow.camera.bottom = -6;
+            dirLight.shadow.bias = -0.0005;
+            scene.add(dirLight);
+
+            const fillLight = new THREE.DirectionalLight('#dbeafe', 0.8);
+            fillLight.position.set(-8, -2, -4);
+            scene.add(fillLight);
+
+            // Subtle inner glow simulation for heart
+            const heartGlow = new THREE.PointLight('#ffedd5', 1.5, 5);
+            heartGlow.position.set(0, 0, 0.5);
+            scene.add(heartGlow);
+        }
+
+        // --- Math Curves & Vessel Generation ---
+        function defineMathematicalCurves() {
+            // Loop A: Left Lung + Upper Body
+            curves.loopA = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-1.0, 0.5, 0.0),   // RA
+                new THREE.Vector3(-0.6, -0.6, 0.2),  // RV
+                new THREE.Vector3(-0.2, 0.8, 0.3),   // PA Trunk
+                new THREE.Vector3(1.5, 1.5, -0.8),   // PA Left Branch
+                new THREE.Vector3(3.5, 1.0, -1.0),   // Left Lung
+                new THREE.Vector3(2.0, 0.8, -0.5),   // PV Left
+                new THREE.Vector3(0.8, 0.6, 0.0),    // LA
+                new THREE.Vector3(0.5, -0.8, 0.2),   // LV
+                new THREE.Vector3(0.2, 1.5, 0.5),    // Aorta Root
+                new THREE.Vector3(-0.2, 2.2, 0.3),   // Aorta Arch
+                new THREE.Vector3(0.0, 4.0, 0.0),    // Upper Body Capillaries
+                new THREE.Vector3(-1.2, 2.5, -0.2)   // SVC
+            ], true);
+
+            // Loop B: Left Lung + Lower Body
+            curves.loopB = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-1.0, 0.5, 0.0),   // RA
+                new THREE.Vector3(-0.6, -0.6, 0.2),  // RV
+                new THREE.Vector3(-0.2, 0.8, 0.3),   // PA Trunk
+                new THREE.Vector3(1.5, 1.5, -0.8),   // PA Left
+                new THREE.Vector3(3.5, 1.0, -1.0),   // Left Lung
+                new THREE.Vector3(2.0, 0.8, -0.5),   // PV Left
+                new THREE.Vector3(0.8, 0.6, 0.0),    // LA
+                new THREE.Vector3(0.5, -0.8, 0.2),   // LV
+                new THREE.Vector3(0.2, 1.5, 0.5),    // Aorta Root
+                new THREE.Vector3(0.1, 0.0, -0.5),   // Descending Aorta
+                new THREE.Vector3(0.0, -4.0, 0.0),   // Lower Body Capillaries
+                new THREE.Vector3(-1.2, -2.5, -0.2)  // IVC
+            ], true);
+
+            // Loop C: Right Lung + Upper Body
+            curves.loopC = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-1.0, 0.5, 0.0),   // RA
+                new THREE.Vector3(-0.6, -0.6, 0.2),  // RV
+                new THREE.Vector3(-0.2, 0.8, 0.3),   // PA Trunk
+                new THREE.Vector3(-1.8, 1.5, -0.8),  // PA Right Branch
+                new THREE.Vector3(-3.5, 1.0, -1.0),  // Right Lung
+                new THREE.Vector3(-2.0, 0.8, -0.5),  // PV Right
+                new THREE.Vector3(0.8, 0.6, 0.0),    // LA
+                new THREE.Vector3(0.5, -0.8, 0.2),   // LV
+                new THREE.Vector3(0.2, 1.5, 0.5),    // Aorta Root
+                new THREE.Vector3(-0.2, 2.2, 0.3),   // Aorta Arch
+                new THREE.Vector3(0.0, 4.0, 0.0),    // Upper Body Capillaries
+                new THREE.Vector3(-1.2, 2.5, -0.2)   // SVC
+            ], true);
+
+            // Loop D: Right Lung + Lower Body
+            curves.loopD = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-1.0, 0.5, 0.0),   // RA
+                new THREE.Vector3(-0.6, -0.6, 0.2),  // RV
+                new THREE.Vector3(-0.2, 0.8, 0.3),   // PA Trunk
+                new THREE.Vector3(-1.8, 1.5, -0.8),  // PA Right
+                new THREE.Vector3(-3.5, 1.0, -1.0),  // Right Lung
+                new THREE.Vector3(-2.0, 0.8, -0.5),  // PV Right
+                new THREE.Vector3(0.8, 0.6, 0.0),    // LA
+                new THREE.Vector3(0.5, -0.8, 0.2),   // LV
+                new THREE.Vector3(0.2, 1.5, 0.5),    // Aorta Root
+                new THREE.Vector3(0.1, 0.0, -0.5),   // Descending Aorta
+                new THREE.Vector3(0.0, -4.0, 0.0),   // Lower Body Capillaries
+                new THREE.Vector3(-1.2, -2.5, -0.2)  // IVC
+            ], true);
+        }
+
+        // --- Build 3D Models (Procedural & Clean PBR) ---
+        function createAnatomy() {
+            heartGroup = new THREE.Group();
+            vesselsGroup = new THREE.Group();
+            organsGroup = new THREE.Group();
+            scene.add(heartGroup);
+            scene.add(vesselsGroup);
+            scene.add(organsGroup);
+
+            // Materials
+            const matLA = new THREE.MeshPhysicalMaterial({
+                color: '#ff3b30',
+                transparent: true,
+                opacity: 0.3,
+                roughness: 0.15,
+                metalness: 0.1,
+                transmission: 0.6,
+                thickness: 0.8,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+
+            const matLV = matLA.clone();
+            matLV.opacity = 0.35;
+            matLV.thickness = 1.6; // Left ventricle wall is thicker!
+
+            const matRA = new THREE.MeshPhysicalMaterial({
+                color: '#007aff',
+                transparent: true,
+                opacity: 0.3,
+                roughness: 0.15,
+                metalness: 0.1,
+                transmission: 0.6,
+                thickness: 0.8,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+
+            const matRV = matRA.clone();
+            matRV.opacity = 0.35;
+            matRV.thickness = 1.0;
+
+            const matSeptum = new THREE.MeshStandardMaterial({
+                color: '#e5e5ea',
+                transparent: true,
+                opacity: 0.5,
+                roughness: 0.4,
+                metalness: 0.1
+            });
+
+            // 1. Heart Chambers Geometries (Stylized Anatomy)
+            // Left Ventricle
+            const geomLV = new THREE.SphereGeometry(0.8, 32, 32);
+            geomLV.scale(1.0, 1.4, 0.8);
+            leftVentricle = new THREE.Mesh(geomLV, matLV);
+            leftVentricle.position.set(0.6, -0.8, 0.1);
+            heartGroup.add(leftVentricle);
+
+            // Left Atrium
+            const geomLA = new THREE.SphereGeometry(0.65, 32, 32);
+            geomLA.scale(0.9, 0.9, 0.8);
+            leftAtrium = new THREE.Mesh(geomLA, matLA);
+            leftAtrium.position.set(0.8, 0.4, -0.1);
+            heartGroup.add(leftAtrium);
+
+            // Right Ventricle
+            const geomRV = new THREE.SphereGeometry(0.8, 32, 32);
+            geomRV.scale(0.9, 1.3, 0.8);
+            rightVentricle = new THREE.Mesh(geomRV, matRV);
+            rightVentricle.position.set(-0.6, -0.7, 0.2);
+            heartGroup.add(rightVentricle);
+
+            // Right Atrium
+            const geomRA = new THREE.SphereGeometry(0.7, 32, 32);
+            geomRA.scale(0.9, 0.9, 0.9);
+            rightAtrium = new THREE.Mesh(geomRA, matRA);
+            rightAtrium.position.set(-0.9, 0.5, -0.1);
+            heartGroup.add(rightAtrium);
+
+            // Septum (Separation wall)
+            const geomSeptum = new THREE.BoxGeometry(0.2, 2.0, 1.0);
+            septum = new THREE.Mesh(geomSeptum, matSeptum);
+            septum.position.set(0.0, -0.5, 0.1);
+            heartGroup.add(septum);
+
+            // 2. Valves (Anatomical Gates)
+            const valveMat = new THREE.MeshStandardMaterial({
+                color: '#ffffff',
+                side: THREE.DoubleSide,
+                roughness: 0.1,
+                metalness: 0.1,
+                transparent: true,
+                opacity: 0.8
+            });
+
+            function buildValve() {
+                const group = new THREE.Group();
+                const flapGeom = new THREE.PlaneGeometry(0.3, 0.15);
+                flapGeom.translate(0, -0.075, 0); // shift pivot to hinge
+                
+                const f1 = new THREE.Mesh(flapGeom, valveMat);
+                const f2 = f1.clone();
+                f2.rotation.y = Math.PI;
+                
+                group.add(f1, f2);
+                return { group, f1, f2 };
+            }
+
+            // Tricuspid Valve (RA -> RV)
+            const vTri = buildValve();
+            tricuspidValve = vTri.group;
+            tricuspidValve.position.set(-0.75, -0.1, 0.1);
+            tricuspidValve.rotation.z = -Math.PI / 6;
+            heartGroup.add(tricuspidValve);
+            tricuspidValve.userData = { f1: vTri.f1, f2: vTri.f2, type: 'av' };
+
+            // Mitral Valve (LA -> LV)
+            const vMit = buildValve();
+            mitralValve = vMit.group;
+            mitralValve.position.set(0.7, -0.1, 0.1);
+            mitralValve.rotation.z = Math.PI / 6;
+            heartGroup.add(mitralValve);
+            mitralValve.userData = { f1: vMit.f1, f2: vMit.f2, type: 'av' };
+
+            // Pulmonary Valve (RV -> PA)
+            const vPul = buildValve();
+            pulmonaryValve = vPul.group;
+            pulmonaryValve.position.set(-0.3, 0.5, 0.2);
+            pulmonaryValve.rotation.x = Math.PI / 2;
+            heartGroup.add(pulmonaryValve);
+            pulmonaryValve.userData = { f1: vPul.f1, f2: vPul.f2, type: 'sl' };
+
+            // Aortic Valve (LV -> Aorta)
+            const vAor = buildValve();
+            aorticValve = vAor.group;
+            aorticValve.position.set(0.35, 0.6, 0.25);
+            aorticValve.rotation.x = Math.PI / 2;
+            heartGroup.add(aorticValve);
+            aorticValve.userData = { f1: vAor.f1, f2: vAor.f2, type: 'sl' };
+
+
+            // 3. Vascular Tubes (Semi-transparent Shells)
+            const vesselMat = new THREE.MeshPhysicalMaterial({
+                color: '#ffffff',
+                transparent: true,
+                opacity: 0.12,
+                roughness: 0.2,
+                metalness: 0.1,
+                transmission: 0.8,
+                thickness: 0.5,
+                depthWrite: false,
+                side: THREE.DoubleSide
+            });
+
+            // We generate the tubes along the curves to act as container walls
+            const tubeSegments = [
+                { curve: curves.loopA, range: [0.15, 0.45], radius: 0.22, name: 'PA_Left' },
+                { curve: curves.loopB, range: [0.72, 0.92], radius: 0.25, name: 'Aorta_Desc' },
+                { curve: curves.loopA, range: [0.72, 0.82], radius: 0.30, name: 'Aorta_Arch' },
+                { curve: curves.loopA, range: [0.92, 1.0], radius: 0.26, name: 'SVC' },
+                { curve: curves.loopB, range: [0.92, 1.0], radius: 0.26, name: 'IVC' }
+            ];
+
+            tubeSegments.forEach(seg => {
+                const points = [];
+                const steps = 30;
+                const [start, end] = seg.range;
+                for (let i = 0; i <= steps; i++) {
+                    const t = start + (i / steps) * (end - start);
+                    points.push(seg.curve.getPointAt(t));
+                }
+                const subCurve = new THREE.CatmullRomCurve3(points);
+                const tubeGeom = new THREE.TubeGeometry(subCurve, 32, seg.radius, 12, false);
+                const tubeMesh = new THREE.Mesh(tubeGeom, vesselMat);
+                vesselsGroup.add(tubeMesh);
+            });
+
+
+            // 4. Lungs & Organs (Glowing Wireframes)
+            const lungMat = new THREE.MeshStandardMaterial({
+                color: '#34c759',
+                wireframe: true,
+                transparent: true,
+                opacity: 0.08
+            });
+            const lungGlowMat = new THREE.MeshBasicMaterial({
+                color: '#34c759',
+                transparent: true,
+                opacity: 0.05
+            });
+
+            // Left Lung
+            const lungGeomL = new THREE.SphereGeometry(1.2, 16, 16);
+            lungGeomL.scale(0.8, 1.6, 0.8);
+            const lungL = new THREE.Mesh(lungGeomL, lungMat);
+            lungL.position.set(3.5, 1.0, -1.0);
+            organsGroup.add(lungL);
+            const lungLGlow = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 16), lungGlowMat);
+            lungLGlow.position.copy(lungL.position);
+            organsGroup.add(lungLGlow);
+
+            // Right Lung
+            const lungR = lungL.clone();
+            lungR.position.x = -3.5;
+            organsGroup.add(lungR);
+            const lungRGlow = lungLGlow.clone();
+            lungRGlow.position.x = -3.5;
+            organsGroup.add(lungRGlow);
+
+            // Body Capillaries (Upper & Lower)
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: '#af52de',
+                wireframe: true,
+                transparent: true,
+                opacity: 0.08
+            });
+            const bodyGlowMat = new THREE.MeshBasicMaterial({
+                color: '#af52de',
+                transparent: true,
+                opacity: 0.05
+            });
+
+            const upperBody = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 1.5), bodyMat);
+            upperBody.position.set(0, 4.0, 0);
+            organsGroup.add(upperBody);
+            const upperGlow = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 1.2), bodyGlowMat);
+            upperGlow.position.copy(upperBody.position);
+            organsGroup.add(upperGlow);
+
+            const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.0, 2.0), bodyMat);
+            lowerBody.position.set(0, -4.0, 0);
+            organsGroup.add(lowerBody);
+            const lowerGlow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.8, 1.6), bodyGlowMat);
+            lowerGlow.position.copy(lowerBody.position);
+            organsGroup.add(lowerGlow);
+        }
+
+        // --- Instanced Particle System for Blood Flow ---
+        function createBloodParticles() {
+            const geom = new THREE.SphereGeometry(0.06, 8, 8);
+            const mat = new THREE.MeshStandardMaterial({
+                roughness: 0.2,
+                metalness: 0.1,
+                emissiveIntensity: 0.5
+            });
+
+            particlesInstancedMesh = new THREE.InstancedMesh(geom, mat, particleCount);
+            particlesInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            scene.add(particlesInstancedMesh);
+
+            const loopKeys = ['loopA', 'loopB', 'loopC', 'loopD'];
+
+            for (let i = 0; i < particleCount; i++) {
+                const loopName = loopKeys[i % 4];
+                particlesData.push({
+                    loop: loopName,
+                    t: Math.random(), // Distribute along path
+                    speedOffset: 0.85 + Math.random() * 0.3,
+                    scale: 0.8 + Math.random() * 0.4
+                });
+            }
+        }
+
+        // Color interpolation based on physiological oxygenation state
+        const colorBlue = new THREE.Color('#0071e3'); // Deoxygenated
+        const colorRed = new THREE.Color('#ff453a');  // Oxygenated
+        const colorMixed = new THREE.Color('#af52de'); // Gas exchange zone
+
+        function getOxygenColor(t) {
+            if (t < 0.22) {
+                return colorBlue;
+            } else if (t >= 0.22 && t < 0.42) {
+                const factor = (t - 0.22) / (0.42 - 0.22);
+                return new THREE.Color().lerpColors(colorBlue, colorRed, factor);
+            } else if (t >= 0.42 && t < 0.80) {
+                return colorRed;
+            } else if (t >= 0.80 && t < 0.95) {
+                const factor = (t - 0.80) / (0.95 - 0.80);
+                return new THREE.Color().lerpColors(colorRed, colorBlue, factor);
+            } else {
+                return colorBlue;
+            }
+        }
+
+        function updateParticles(deltaTime) {
+            const dummy = new THREE.Object3D();
+            const color = new THREE.Color();
+
+            // Speed factor tied to BPM and user speed multiplier
+            const baseSpeed = (state.bpm / 60) * 0.08 * state.speed;
+
+            for (let i = 0; i < particleCount; i++) {
+                const p = particlesData[i];
+                
+                if (state.isPlaying) {
+                    p.t += baseSpeed * p.speedOffset * deltaTime;
+                    if (p.t > 1.0) p.t -= 1.0;
+                }
+
+                const curve = curves[p.loop];
+                const pos = curve.getPointAt(p.t);
+                
+                dummy.position.copy(pos);
+                
+                // Determine visibility scale based on filter mode
+                let currentScale = p.scale;
+                
+                // Segment filtering
+                if (state.viewMode === 'pulmonary') {
+                    // Hide systemic segments: t from 0.65 to 0.98
+                    if (p.t > 0.65 && p.t < 0.98) currentScale = 0;
+                } else if (state.viewMode === 'systemic') {
+                    // Hide pulmonary segments: t from 0.08 to 0.55
+                    if (p.t > 0.08 && p.t < 0.55) currentScale = 0;
+                }
+
+                dummy.scale.set(currentScale, currentScale, currentScale);
+                dummy.updateMatrix();
+                particlesInstancedMesh.setMatrixAt(i, dummy.matrix);
+
+                // Set Color
+                if (state.useOxygenColor) {
+                    color.copy(getOxygenColor(p.t));
+                } else {
+                    // Normal blood color (uniform bright red)
+                    color.set('#ff3b30');
+                }
+                
+                // Emissive glow simulation
+                particlesInstancedMesh.setColorAt(i, color);
+            }
+
+            particlesInstancedMesh.instanceMatrix.needsUpdate = true;
+            if (particlesInstancedMesh.instanceColor) {
+                particlesInstancedMesh.instanceColor.needsUpdate = true;
+            }
+        }
+
+        // --- Heart Valve Mechanics & Contraction Simulation ---
+        function animateHeartValves(progress) {
+            let avAngle = 0; // 0 = closed, Math.PI/3 = open
+            let slAngle = 0;
+
+            if (progress < 0.15) {
+                avAngle = Math.PI / 3;
+                slAngle = 0;
+            } else if (progress >= 0.15 && progress < 0.45) {
+                avAngle = 0.02; // Snap closed
+                slAngle = Math.PI / 3.5;
+            } else {
+                avAngle = Math.PI / 4;
+                slAngle = 0.02;
+            }
+
+            // Animate each valve group's flaps
+            [tricuspidValve, mitralValve, pulmonaryValve, aorticValve].forEach(v => {
+                if (!v) return;
+                const angle = v.userData.type === 'av' ? avAngle : slAngle;
+                v.userData.f1.rotation.x = angle;
+                v.userData.f2.rotation.x = -angle;
+            });
+
+            // Animate Chamber Pulsing (Physical contraction)
+            let atrialScale = 1.0;
+            let ventricularScale = 1.0;
+
+            if (progress < 0.15) {
+                // Atria contract
+                atrialScale = 0.85;
+                ventricularScale = 1.05;
+            } else if (progress >= 0.15 && progress < 0.45) {
+                // Ventricles contract
+                atrialScale = 1.05;
+                ventricularScale = 0.78;
+            } else {
+                // Diastole relaxation
+                const t = (progress - 0.45) / 0.55;
+                atrialScale = 0.85 + (1.0 - 0.85) * Math.sin(t * Math.PI / 2);
+                ventricularScale = 0.78 + (1.0 - 0.78) * Math.sin(t * Math.PI / 2);
+            }
+
+            leftAtrium.scale.set(0.9 * atrialScale, 0.9 * atrialScale, 0.8 * atrialScale);
+            rightAtrium.scale.set(0.9 * atrialScale, 0.9 * atrialScale, 0.9 * atrialScale);
+            leftVentricle.scale.set(1.0 * ventricularScale, 1.4 * ventricularScale, 0.8 * ventricularScale);
+            rightVentricle.scale.set(0.9 * ventricularScale, 1.3 * ventricularScale, 0.8 * ventricularScale);
+        }
+
+        // --- Camera Transitions (Lerp) ---
+        function triggerCameraTransition(pos, lookAt) {
+            targetCameraPos.copy(pos);
+            targetCameraLookAt.copy(lookAt);
+        }
+
+        function updateCameraLerp(deltaTime) {
+            // Adaptive lerp factor based on frame rate
+            const lerpFactor = Math.min(deltaTime * 4.0, 1.0);
+            camera.position.lerp(targetCameraPos, lerpFactor);
+            currentCameraLookAt.lerp(targetCameraLookAt, lerpFactor);
+            controls.target.copy(currentCameraLookAt);
+            controls.update();
+        }
+
+        // --- UI Labels Projection ---
+        function buildLabelsDOM() {
+            dom.labelContainer.innerHTML = '';
+            labelsData.forEach(label => {
+                const div = document.createElement('div');
+                div.id = `label-${label.id}`;
+                div.className = 'anatomy-label';
+                
+                let dotColor = 'mixed';
+                if (label.type === 'red') dotColor = 'red';
+                if (label.type === 'blue') dotColor = 'blue';
+
+                div.innerHTML = `
+                    <div class="label-content">
+                        <span class="label-dot ${dotColor}"></span>
+                        <span>${label.text}</span>
+                    </div>
+                `;
+                dom.labelContainer.appendChild(div);
+            });
+        }
+
+        // --- UI Labels Projection ---
+        function updateLabelsProjection() {
+            const tempV = new THREE.Vector3();
+            
+            labelsData.forEach(label => {
+                const el = document.getElementById(`label-${label.id}`);
+                if (!el) return;
+
+                let visible = state.showLabels;
+                
+                // Hide label based on view filter
+                if (visible) {
+                    if (state.viewMode === 'pulmonary') {
+                        if (['la', 'lv', 'aorta', 'svc', 'ivc', 'cap-u', 'cap-l'].includes(label.id)) visible = false;
+                    } else if (state.viewMode === 'systemic') {
+                        if (['ra', 'rv', 'pa', 'lung-l', 'lung-r'].includes(label.id)) visible = false;
+                    }
+                }
+
+                if (!visible) {
+                    el.style.display = 'none';
+                    return;
+                }
+
+                tempV.copy(label.pos);
+                tempV.project(camera);
+
+                // Behind camera frustum check
+                if (tempV.z > 1) {
+                    el.style.display = 'none';
+                    return;
+                }
+
+                // Convert projected coords to screen pixels
+                const x = (tempV.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (tempV.y * -0.5 + 0.5) * window.innerHeight;
+
+                el.style.display = 'block';
+                el.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px)`;
+            });
+        }
+
+        function updateLabelsVisibility() {
+            labelsData.forEach(label => {
+                const el = document.getElementById(`label-${label.id}`);
+                if (el) el.style.opacity = state.showLabels ? '1' : '0';
+            });
+        }
+
+        function updateViewFilter() {
+            // Fade out anatomies that are not in current filter
+            const targetPulmonaryOpacity = (state.viewMode === 'systemic') ? 0.05 : 0.35;
+            const targetSystemicOpacity = (state.viewMode === 'pulmonary') ? 0.05 : 0.35;
+
+            // Animate opacity of right heart and lungs (pulmonary)
+            rightAtrium.material.opacity = (state.viewMode === 'systemic') ? 0.05 : 0.3;
+            rightVentricle.material.opacity = (state.viewMode === 'systemic') ? 0.05 : 0.35;
+            
+            // Animate opacity of left heart (systemic)
+            leftAtrium.material.opacity = (state.viewMode === 'pulmonary') ? 0.05 : 0.3;
+            leftVentricle.material.opacity = (state.viewMode === 'pulmonary') ? 0.05 : 0.35;
+            
+            // Organs
+            organsGroup.traverse(child => {
+                if (child.isMesh) {
+                    if (child.position.x > 2 || child.position.x < -2) { // Lungs
+                        child.material.opacity = (state.viewMode === 'systemic') ? 0.01 : 0.08;
+                    } else { // Body Capillaries
+                        child.material.opacity = (state.viewMode === 'pulmonary') ? 0.01 : 0.08;
+                    }
+                }
+            });
+        }
+
+        // --- Render Loop ---
+        let beatTimeAccumulator = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const deltaTime = clock.getDelta();
+            
+            // Update camera smooth movement
+            updateCameraLerp(deltaTime);
+
+            if (state.isPlaying) {
+                // Update heartbeat cycle
+                const beatDuration = 60.0 / state.bpm;
+                beatTimeAccumulator += deltaTime;
+                if (beatTimeAccumulator > beatDuration) {
+                    beatTimeAccumulator -= beatDuration;
+                }
+                const progress = beatTimeAccumulator / beatDuration;
+                animateHeartValves(progress);
+            }
+
+            // Update particles movement
+            updateParticles(deltaTime);
+
+            // Project 3D labels to HTML
+            updateLabelsProjection();
+
+            renderer.render(scene, camera);
+        }
+
+        // --- Window Resize ---
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- System Initialization ---
+        window.addEventListener('DOMContentLoaded', () => {
+            initDOMAndEvents();
+            createScene();
+            setupLights();
+            defineMathematicalCurves();
+            createAnatomy();
+            createBloodParticles();
+            buildLabelsDOM();
+            
+            window.addEventListener('resize', onWindowResize);
+            
+            // Start Loop
+            animate();
+            
+            // Set initial state
+            goToStep(0);
+        });
+    </script>
+</body>
+</html>

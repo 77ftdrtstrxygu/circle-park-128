@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>循环系统双挑战 · 涂色 + 连线</title>
+<style>
+:root {
+  --bg:#f8f9fa; --card:#fff; --text:#2c3e50; --muted:#7f8c8d;
+  --blue:#2980b9; --blue-l:#d6eaf8; --red:#e74c3c; --red-l:#fadbd8;
+  --green:#27ae60; --green-l:#d5f5e3; --orange:#e67e22; --orange-l:#fdebd0;
+  --shadow:0 2px 10px rgba(0,0,0,.06); --radius:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;max-width:780px;margin:0 auto;padding:16px 12px 50px}
+h1{text-align:center;font-size:1.25rem;color:var(--blue);margin-bottom:2px}
+.sub{text-align:center;color:var(--muted);font-size:.78rem;margin-bottom:14px}
+
+/* Tab Nav */
+.tab-nav{display:flex;justify-content:center;gap:6px;margin-bottom:16px}
+.tab-nav button{padding:10px 20px;border:2px solid var(--blue);border-radius:22px;background:#fff;color:var(--blue);font-size:.9rem;cursor:pointer;font-weight:600;transition:all .15s}
+.tab-nav button.active{background:var(--blue);color:#fff}
+.tab-nav button:hover:not(.active){background:var(--blue-l)}
+.tab-content{display:none}
+.tab-content.active{display:block;animation:fadeIn .3s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* ═══ TAB 1: COLORING ═══ */
+.coloring-area{text-align:center}
+.heart-svg{max-width:420px;margin:0 auto;display:block}
+.vessel-label{font-size:.8rem;font-weight:600}
+.coloring-tools{display:flex;justify-content:center;gap:16px;margin:14px 0}
+.color-btn{padding:8px 20px;border-radius:20px;border:3px solid #ddd;background:#fff;font-size:1rem;cursor:pointer;font-weight:700;transition:all .15s}
+.color-btn.red{border-color:var(--red);color:var(--red)}
+.color-btn.red.active{background:var(--red);color:#fff}
+.color-btn.blue{border-color:var(--blue);color:var(--blue)}
+.color-btn.blue.active{background:var(--blue);color:#fff}
+.color-btn.clear{border-color:#999;color:#999}
+.selected-vessel{font-size:.88rem;color:var(--orange);min-height:24px;margin:4px 0}
+.vessel-list{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0}
+.vessel-item{padding:6px 14px;border-radius:16px;border:2px dashed #ccc;font-size:.84rem;cursor:pointer;transition:all .2s;background:#fafafa}
+.vessel-item:hover{border-color:var(--orange)}
+.vessel-item.selected{border-style:solid;border-color:var(--orange);background:var(--orange-l)}
+.vessel-item.colored-red{border-style:solid;border-color:var(--red);background:var(--red-l)}
+.vessel-item.colored-blue{border-style:solid;border-color:var(--blue);background:var(--blue-l)}
+.vessel-item.correct{background:var(--green-l);border-color:var(--green)}
+.vessel-item.wrong{background:var(--red-l);border-color:var(--red)}
+.feedback-bubble{display:none;margin:10px auto;max-width:440px;padding:10px 14px;border-radius:8px;font-size:.82rem;text-align:left;line-height:1.5}
+.feedback-bubble.show{display:block}
+.feedback-bubble.good{background:var(--green-l);border:1px solid var(--green)}
+.feedback-bubble.bad{background:var(--red-l);border:1px solid var(--red)}
+.feedback-bubble.neutral{background:var(--blue-l);border:1px solid var(--blue)}
+.btn-row{text-align:center;margin:12px 0}
+.btn{padding:10px 24px;border:none;border-radius:20px;font-size:.88rem;cursor:pointer;font-weight:600;transition:all .15s}
+.btn-primary{background:var(--blue);color:#fff}.btn-primary:hover{background:#1e4d73}
+.btn-green{background:var(--green);color:#fff}.btn-green:hover{background:#145a32}
+.btn-outline{background:transparent;border:2px solid var(--orange);color:var(--orange)}
+
+/* ═══ TAB 2: MATCHING ═══ */
+.match-layout{display:flex;gap:40px;justify-content:center;flex-wrap:wrap}
+.match-col{min-width:160px;max-width:280px;flex:1}
+.match-col h4{font-size:.85rem;color:var(--blue);margin-bottom:8px;text-align:center;border-bottom:1px solid var(--blue-l);padding-bottom:4px}
+.match-item{padding:10px 14px;margin:6px 0;border-radius:8px;background:var(--card);box-shadow:var(--shadow);cursor:pointer;font-size:.82rem;transition:all .15s;border:2px solid transparent;position:relative}
+.match-item:hover{border-color:var(--orange);transform:translateY(-1px)}
+.match-item.selected{border-color:var(--orange);background:var(--orange-l);box-shadow:0 0 0 2px rgba(230,126,34,.3)}
+.match-item.matched{border-color:var(--green);background:var(--green-l);cursor:default;opacity:.8}
+.match-item.matched-wrong{border-color:var(--red);background:var(--red-l)}
+.match-item.matched-right{border-color:var(--green);background:var(--green-l)}
+.match-item.matched-wrong{border-color:var(--red);background:var(--red-l)}
+.match-item.matched-right{border-color:var(--green);background:var(--green-l)}
+/* Pair color classes */
+.match-item.pair-0{background:#d6eaf8;border-left:4px solid #2980b9}
+.match-item.pair-1{background:#ebdef0;border-left:4px solid #8e44ad}
+.match-item.pair-2{background:#fef9e7;border-left:4px solid #f1c40f}
+.match-item.pair-3{background:#d5f5e3;border-left:4px solid #27ae60}
+.match-item.pair-4{background:#fdebd0;border-left:4px solid #e67e22}
+.match-item.pair-5{background:#fadbd8;border-left:4px solid #e74c3c}
+.match-item.pair-6{background:#d1f2eb;border-left:4px solid #17a589}
+.match-item.pair-7{background:#fdedec;border-left:4px solid #a04000}
+.match-round{text-align:center;font-size:.8rem;color:var(--muted);margin:6px 0}
+.match-score-box{text-align:center;font-size:.9rem;font-weight:700;margin:8px 0;min-height:22px}
+
+@media(max-width:560px){.match-layout{flex-direction:column;gap:10px}.match-col{max-width:100%}}
+</style>
+</head>
+<body>
+
+<h1>🧬 循环系统双挑战</h1>
+<div class="sub">动静脉涂色 + 结构功能连线</div>
+
+<nav class="tab-nav">
+  <button class="active" onclick="switchTab(0)">🎨 动静脉涂色</button>
+  <button onclick="switchTab(1)">🔗 匹配题</button>
+</nav>
+
+<!-- ═══════════════════════════════════════════ -->
+<!--  TAB 1: COLORING GAME                       -->
+<!-- ═══════════════════════════════════════════ -->
+<div class="tab-content active" id="tabColoring">
+  <div class="coloring-area">
+
+    <div style="font-size:.92rem;font-weight:700;margin-bottom:2px;color:var(--orange)" id="roundTitle">第一轮 · 基础四血管</div>
+    <div style="font-size:.76rem;color:var(--muted);margin-bottom:10px">红色 = 含氧血 · 蓝色 = 缺氧血 · 点击血管选中 → 再点颜色按钮上色</div>
+
+    <div class="coloring-tools">
+      <button class="color-btn red" id="btnRed" onclick="setActiveColor('red')">🔴 含氧血</button>
+      <button class="color-btn blue" id="btnBlue" onclick="setActiveColor('blue')">🔵 缺氧血</button>
+      <button class="color-btn clear" onclick="setActiveColor(null)">⬜ 清除</button>
+    </div>
+    <div class="selected-vessel" id="selectedVessel">👆 先点击一根血管选中它</div>
+
+    <!-- SVG Heart Diagram -->
+    <svg class="heart-svg" viewBox="0 0 440 370" id="heartSvg">
+      <defs>
+        <filter id="glow"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <!-- Heart chambers -->
+      <rect x="160" y="140" width="50" height="40" rx="8" fill="#f5c6cb" stroke="#e74c3c" stroke-width="2"/>
+      <text x="185" y="165" text-anchor="middle" font-size="9" fill="#922b21">RA</text>
+      <rect x="220" y="140" width="50" height="40" rx="8" fill="#f5c6cb" stroke="#e74c3c" stroke-width="2"/>
+      <text x="245" y="165" text-anchor="middle" font-size="9" fill="#922b21">LA</text>
+      <rect x="160" y="190" width="50" height="55" rx="8" fill="#f5c6cb" stroke="#e74c3c" stroke-width="2"/>
+      <text x="185" y="222" text-anchor="middle" font-size="9" fill="#922b21">RV</text>
+      <rect x="220" y="190" width="50" height="55" rx="8" fill="#f5c6cb" stroke="#e74c3c" stroke-width="2"/>
+      <text x="245" y="222" text-anchor="middle" font-size="9" fill="#922b21">LV</text>
+      <!-- Septum -->
+      <line x1="215" y1="140" x2="215" y2="245" stroke="#922b21" stroke-width="3"/>
+
+      <!-- Vessel 1: 主动脉 (from LV, up and left) -->
+      <g class="vessel-group" id="vs-aorta" onclick="selectVessel('aorta')" style="cursor:pointer">
+        <path d="M245,190 Q245,140 220,90 Q200,60 150,40" fill="none" stroke="#bbb" stroke-width="6" stroke-linecap="round"/>
+        <text x="138" y="32" text-anchor="end" font-size="11" font-weight="700" fill="#444">主动脉</text>
+        <text x="138" y="46" text-anchor="end" font-size="8" fill="#888">去全身</text>
+      </g>
+
+      <!-- Vessel 2: 肺动脉 (from RV, up and right) -->
+      <g class="vessel-group" id="vs-pulmonaryA" onclick="selectVessel('pulmonaryA')" style="cursor:pointer">
+        <path d="M185,190 Q185,140 200,90 Q210,60 270,40" fill="none" stroke="#bbb" stroke-width="6" stroke-linecap="round"/>
+        <text x="282" y="32" text-anchor="start" font-size="11" font-weight="700" fill="#444">肺动脉</text>
+        <text x="282" y="46" text-anchor="start" font-size="8" fill="#888">去肺</text>
+      </g>
+
+      <!-- Vessel 3: 上腔静脉 (into RA, from above) -->
+      <g class="vessel-group" id="vs-venaCava" onclick="selectVessel('venaCava')" style="cursor:pointer">
+        <path d="M160,160 Q155,130 150,100 Q145,70 120,30" fill="none" stroke="#bbb" stroke-width="6" stroke-linecap="round"/>
+        <text x="108" y="22" text-anchor="end" font-size="11" font-weight="700" fill="#444">上腔静脉</text>
+        <text x="108" y="36" text-anchor="end" font-size="8" fill="#888">从全身回</text>
+      </g>
+
+      <!-- Vessel 4: 肺静脉 (into LA, from above-right) -->
+      <g class="vessel-group" id="vs-pulmonaryV" onclick="selectVessel('pulmonaryV')" style="cursor:pointer">
+        <path d="M245,160 Q250,140 260,110 Q265,85 290,60 Q310,40 330,30" fill="none" stroke="#bbb" stroke-width="6" stroke-linecap="round"/>
+        <text x="342" y="22" text-anchor="start" font-size="11" font-weight="700" fill="#444">肺静脉</text>
+        <text x="342" y="36" text-anchor="start" font-size="8" fill="#888">从肺回</text>
+      </g>
+
+      <!-- Round 2 extra vessels (hidden initially) -->
+      <g id="vs-carotid" onclick="selectVessel('carotid')" style="cursor:pointer;display:none">
+        <path d="M150,40 Q130,20 110,8" fill="none" stroke="#bbb" stroke-width="5" stroke-linecap="round"/>
+        <text x="100" y="2" text-anchor="end" font-size="10" font-weight="700" fill="#444">颈动脉</text>
+      </g>
+      <g id="vs-renalV" onclick="selectVessel('renalV')" style="cursor:pointer;display:none">
+        <path d="M120,30 Q100,50 85,70" fill="none" stroke="#bbb" stroke-width="5" stroke-linecap="round"/>
+        <text x="75" y="82" text-anchor="end" font-size="10" font-weight="700" fill="#444">肾静脉</text>
+      </g>
+      <g id="vs-hepaticP" onclick="selectVessel('hepaticP')" style="cursor:pointer;display:none">
+        <path d="M270,40 Q300,20 325,10" fill="none" stroke="#bbb" stroke-width="5" stroke-linecap="round"/>
+        <text x="335" y="4" text-anchor="start" font-size="10" font-weight="700" fill="#444">肝门静脉</text>
+      </g>
+
+      <!-- Key -->
+      <text x="60" y="330" font-size="10" fill="#888">RA=右心房 RV=右心室</text>
+      <text x="60" y="345" font-size="10" fill="#888">LA=左心房 LV=左心室</text>
+    </svg>
+
+    <div class="vessel-list" id="vesselList">
+      <div class="vessel-item" id="item-aorta" onclick="selectVessel('aorta')">主动脉</div>
+      <div class="vessel-item" id="item-pulmonaryA" onclick="selectVessel('pulmonaryA')">肺动脉</div>
+      <div class="vessel-item" id="item-venaCava" onclick="selectVessel('venaCava')">上腔静脉</div>
+      <div class="vessel-item" id="item-pulmonaryV" onclick="selectVessel('pulmonaryV')">肺静脉</div>
+    </div>
+
+    <div class="feedback-bubble" id="coloringFeedback"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="submitColoring()">✅ 提交涂色</button>
+      <button class="btn btn-outline" onclick="resetColoring()">🔄 重新涂</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════ -->
+<!--  TAB 2: MATCHING GAME                       -->
+<!-- ═══════════════════════════════════════════ -->
+<div class="tab-content" id="tabMatching">
+  <div class="match-round" id="matchRoundLabel">第一轮 · 心脏结构基础（6对）</div>
+  <div style="text-align:center;font-size:.76rem;color:var(--muted);margin-bottom:6px">先点左列 → 再点右列 → 连线配对</div>
+
+  <div class="match-layout">
+    <div class="match-col">
+      <h4>🏗️ 结构名称</h4>
+      <div id="leftCol"></div>
+    </div>
+    <div class="match-col">
+      <h4>📋 功能描述</h4>
+      <div id="rightCol"></div>
+    </div>
+  </div>
+
+  <div class="match-score-box" id="matchScore"></div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="submitMatch()">✅ 提交连线</button>
+    <button class="btn btn-green" id="nextRoundBtn" style="display:none" onclick="nextMatchRound()">下一轮 →</button>
+    <button class="btn btn-outline" onclick="resetMatch()">🔄 重置</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+//  TAB SWITCHING
+// ══════════════════════════════════════
+function switchTab(idx){
+  document.querySelectorAll('.tab-nav button').forEach(function(b,i){b.classList.toggle('active',i===idx)});
+  document.getElementById('tabColoring').classList.toggle('active',idx===0);
+  document.getElementById('tabMatching').classList.toggle('active',idx===1);
+}
+
+// ══════════════════════════════════════
+//  TAB 1: COLORING GAME
+// ══════════════════════════════════════
+var activeColor = null;
+var selectedVessel = null;
+var vesselColors = {}; // vesselId → 'red'|'blue'|null
+var coloringSubmitted = false;
+var coloringRound = 1;
+
+// Round 1 vessels
+var round1Vessels = ['aorta','pulmonaryA','venaCava','pulmonaryV'];
+// Round 2 adds
+var round2Vessels = round1Vessels.concat(['carotid','renalV','hepaticP']);
+
+// Correct answers
+var vesselAnswers = {
+  aorta:'red',       // 含氧，去全身
+  pulmonaryA:'blue', // 缺氧！去肺
+  venaCava:'blue',   // 缺氧，从全身回
+  pulmonaryV:'red',  // 含氧！从肺回
+  carotid:'red',     // 含氧，去头部
+  renalV:'blue',     // 缺氧，从肾回
+  hepaticP:'red'     // 含氧（肝门静脉是特例——但简化教学中按动脉=离心=含氧处理；实际上肝门静脉是静脉但这里作为教学点让学生思考）
+};
+
+// Human-readable names
+var vesselNames = {
+  aorta:'主动脉', pulmonaryA:'肺动脉', venaCava:'上腔静脉', pulmonaryV:'肺静脉',
+  carotid:'颈动脉', renalV:'肾静脉', hepaticP:'肝门静脉'
+};
+
+function setActiveColor(color){
+  activeColor = color;
+  document.getElementById('btnRed').classList.toggle('active', color==='red');
+  document.getElementById('btnBlue').classList.toggle('active', color==='blue');
+  if(color && selectedVessel && !coloringSubmitted){
+    applyColor(selectedVessel, color);
+  }
+}
+
+function selectVessel(id){
+  if(coloringSubmitted) return;
+  selectedVessel = id;
+  document.getElementById('selectedVessel').textContent = '👆 已选中：' + (vesselNames[id]||id) + ' — 现在点颜色按钮上色';
+
+  // Highlight in vessel list
+  document.querySelectorAll('#vesselList .vessel-item').forEach(function(el){el.classList.remove('selected')});
+  var item = document.getElementById('item-'+id);
+  if(item) item.classList.add('selected');
+
+  // If a color is active, apply immediately
+  if(activeColor){
+    applyColor(id, activeColor);
+  }
+}
+
+function applyColor(id, color){
+  if(coloringSubmitted) return;
+  vesselColors[id] = color;
+
+  // Update SVG stroke
+  var vsGroup = document.getElementById('vs-'+id);
+  if(vsGroup){
+    var path = vsGroup.querySelector('path');
+    if(path){
+      path.setAttribute('stroke', color==='red'?'#e74c3c':color==='blue'?'#2980b9':'#bbb');
+      path.setAttribute('stroke-width', color?'7':'6');
+    }
+  }
+
+  // Update vessel list item
+  var item = document.getElementById('item-'+id);
+  if(item){
+    item.classList.remove('colored-red','colored-blue','correct','wrong');
+    if(color==='red') item.classList.add('colored-red');
+    if(color==='blue') item.classList.add('colored-blue');
+  }
+
+  // Update hint text
+  var hint = document.getElementById('selectedVessel');
+  if(color){
+    hint.textContent = '✅ ' + (vesselNames[id]||id) + ' 已涂为 ' + (color==='red'?'🔴含氧血':'🔵缺氧血');
+  }
+}
+
+function submitColoring(){
+  var vessels = coloringRound===1 ? round1Vessels : round2Vessels;
+  var allDone = vessels.every(function(id){return vesselColors[id]});
+  if(!allDone){alert('请先把所有血管涂完颜色再提交');return}
+
+  coloringSubmitted = true;
+  var correct = 0; var total = vessels.length;
+  vessels.forEach(function(id){
+    var item = document.getElementById('item-'+id);
+    if(vesselColors[id]===vesselAnswers[id]){
+      correct++;
+      if(item)item.classList.add('correct');
+    }else{
+      if(item)item.classList.add('wrong');
+    }
+  });
+
+  var fb = document.getElementById('coloringFeedback');
+  fb.classList.add('show');
+  if(correct===total){
+    fb.classList.add('good');fb.classList.remove('bad','neutral');
+    fb.innerHTML = '<b>🎉 全部正确！'+correct+'/'+total+'</b><br>你对动静脉的含氧量定义已经完全掌握了！';
+    if(coloringRound===1){
+      fb.innerHTML += '<br><br>🔍 <b>关键反例回顾：</b><br>• 肺动脉——虽然叫"动脉"，但它从右心室去肺，<b>还没装氧气</b>——是蓝色的动脉！<br>• 肺静脉——虽然叫"静脉"，但它从肺回到左心房，<b>氧气刚装上</b>——是红色的静脉！<br><br>口诀：<b>离心动，回心静。与含氧量无关！</b>';
+      // Show next round button
+      setTimeout(function(){document.getElementById('nextRoundColoring').style.display='inline-block'},500);
+    }
+  }else{
+    fb.classList.add(correct>=total/2?'neutral':'bad');fb.classList.remove('good');
+    fb.innerHTML = '<b>⚠️ '+correct+'/'+total+' 正确</b><br>';
+    vessels.forEach(function(id){
+      if(vesselColors[id]!==vesselAnswers[id]){
+        fb.innerHTML += '<br>❌ <b>'+vesselNames[id]+'</b>——你涂了'+vesselColors[id]+'，正确答案是<b>'+vesselAnswers[id]+'</b>（'+explainVessel(id)+'）';
+      }
+    });
+  }
+}
+
+function explainVessel(id){
+  var map = {
+    aorta:'含氧血，从左心室出发去全身',
+    pulmonaryA:'缺氧血！从右心室出发去肺——还没装氧气。这是最关键的陷阱',
+    venaCava:'缺氧血，从全身回到右心房',
+    pulmonaryV:'含氧血！从肺回到左心房——氧气刚装上。这是第二个陷阱',
+    carotid:'含氧血，去头部供氧',
+    renalV:'缺氧血，从肾脏回心',
+    hepaticP:'含氧血，去肝脏（肝门静脉是特例——它是静脉但这里先按"离心=含氧"简化）'
+  };
+  return map[id]||'';
+}
+
+function resetColoring(){
+  vesselColors = {};
+  coloringSubmitted = false;
+  activeColor = null;
+  selectedVessel = null;
+  document.getElementById('coloringFeedback').classList.remove('show','good','bad','neutral');
+  document.getElementById('selectedVessel').textContent = '👆 先点击一根血管选中它';
+  document.getElementById('btnRed').classList.remove('active');
+  document.getElementById('btnBlue').classList.remove('active');
+  var vessels = coloringRound===1 ? round1Vessels : round2Vessels;
+  vessels.forEach(function(id){
+    var vsGroup = document.getElementById('vs-'+id);
+    if(vsGroup){
+      var path = vsGroup.querySelector('path');
+      if(path){path.setAttribute('stroke','#bbb');path.setAttribute('stroke-width',id.length>8?'5':'6')}
+    }
+    var item = document.getElementById('item-'+id);
+    if(item)item.classList.remove('colored-red','colored-blue','correct','wrong','selected');
+  });
+}
+
+// ══════════════════════════════════════
+//  TAB 2: MATCHING GAME
+// ══════════════════════════════════════
+var matchRounds = [
+  {
+    name:'第一轮 · 心脏结构基础',
+    pairs:[
+      {left:'二尖瓣',right:'左心房与左心室之间的阀门'},
+      {left:'主动脉瓣',right:'防止主动脉血倒流回左心室'},
+      {left:'窦房结',right:'心脏的自主起搏点，位于右心房壁'},
+      {left:'室间隔',right:'分隔左右心室的肌性隔墙'},
+      {left:'肺动脉',right:'流缺氧血的"动脉"——离心动，回心静'},
+      {left:'腱索',right:'连接房室瓣与乳头肌，防止瓣膜翻入心房'}
+    ]
+  },
+  {
+    name:'第二轮 · 血液成分与血管',
+    pairs:[
+      {left:'白蛋白',right:'维持血浆胶体渗透压'},
+      {left:'纤维蛋白原',right:'血管损伤时转化为纤维蛋白织网止血'},
+      {left:'血红蛋白',right:'每个含4个血红素(Fe²⁺)，可逆结合O₂'},
+      {left:'红细胞',right:'无核无线粒体——特化运氧，自身不耗氧'},
+      {left:'血小板',right:'巨核细胞胞质碎片——黏附聚集+启动凝血'},
+      {left:'静脉瓣',right:'防止下肢静脉血液倒流'}
+    ]
+  },
+  {
+    name:'第三轮 · 混合进阶',
+    pairs:[
+      {left:'左心室壁',right:'四腔中最厚——需克服体循环高压'},
+      {left:'肺循环',right:'右室→肺动脉→肺毛细血管→肺静脉→左房'},
+      {left:'毛细血管',right:'单层内皮——交换界面，总截面积≈主动脉800倍'},
+      {left:'小动脉',right:'平滑肌层厚——"阻力血管"，调控血流分配'},
+      {left:'体循环',right:'左室→主动脉→全身毛细血管→腔静脉→右房'},
+      {left:'肺静脉',right:'流含氧血的"静脉"——回心动，与含氧量无关'},
+      {left:'白细胞',right:'5类——免疫防线，能从毛细血管钻出到组织'},
+      {left:'心音',right:'瓣膜关闭的振动声——不是心肌收缩的声音'}
+    ]
+  }
+];
+var matchRound = 0;
+var matchSubmitted = false;
+var selectedLeft = null;
+var matchPairs = {}; // leftIdx → rightIdx
+var pairColors = {};   // leftIdx → color index (0-7)
+var usedColors = [];   // tracks which color indices are in use
+var correctMatch = {}; // computed on submit
+
+function loadMatchRound(){
+  matchSubmitted = false;
+  selectedLeft = null;
+  matchPairs = {};
+  pairColors = {};
+  usedColors = [];
+  correctMatch = {};
+  var round = matchRounds[matchRound];
+  document.getElementById('matchRoundLabel').textContent = round.name + '（'+round.pairs.length+'对）';
+  document.getElementById('matchScore').textContent = '';
+  document.getElementById('nextRoundBtn').style.display = 'none';
+
+  // Build left column
+  var leftHtml = '';
+  round.pairs.forEach(function(p,i){
+    leftHtml += '<div class="match-item" id="ml-'+i+'" onclick="clickLeft('+i+')" data-idx="'+i+'">'+p.left+'</div>';
+  });
+  document.getElementById('leftCol').innerHTML = leftHtml;
+
+  // Build right column (shuffled)
+  var rightItems = round.pairs.map(function(p,i){return {text:p.right,idx:i}});
+  rightItems.sort(function(){return Math.random()-0.5});
+
+  var rightHtml = '';
+  rightItems.forEach(function(r){
+    rightHtml += '<div class="match-item" id="mr-'+r.idx+'" onclick="clickRight('+r.idx+')" data-idx="'+r.idx+'">'+r.text+'</div>';
+  });
+  document.getElementById('rightCol').innerHTML = rightHtml;
+}
+
+function getPairColor(){
+  for(var i=0;i<8;i++){if(usedColors.indexOf(i)===-1)return i}
+  return usedColors[0]; // fallback: reuse first color
+}
+function releasePairColor(idx){
+  var pos = usedColors.indexOf(idx);
+  if(pos!==-1) usedColors.splice(pos,1);
+}
+
+function clickLeft(idx){
+  if(matchSubmitted) return;
+  // If this left already has a pair, remove it (toggle unpair)
+  if(matchPairs[idx]!==undefined){
+    var oldRight = matchPairs[idx];
+    document.getElementById('mr-'+oldRight).classList.remove('matched');
+    document.getElementById('ml-'+idx).classList.remove('matched','selected');
+    // Release pair color
+    if(pairColors[idx]!==undefined){
+      document.getElementById('ml-'+idx).classList.remove('pair-'+pairColors[idx]);
+      document.getElementById('mr-'+oldRight).classList.remove('pair-'+pairColors[idx]);
+      releasePairColor(pairColors[idx]);
+      delete pairColors[idx];
+    }
+    delete matchPairs[idx];
+    selectedLeft = null;
+    return;
+  }
+  // Deselect if clicking the already selected one
+  if(selectedLeft===idx){
+    document.getElementById('ml-'+idx).classList.remove('selected');
+    selectedLeft = null;
+    return;
+  }
+  // Remove old selection
+  if(selectedLeft!==null){
+    document.getElementById('ml-'+selectedLeft).classList.remove('selected');
+  }
+  selectedLeft = idx;
+  document.getElementById('ml-'+idx).classList.add('selected');
+}
+
+function clickRight(idx){
+  if(matchSubmitted) return;
+  if(selectedLeft===null) return;
+
+  // Remove any previous match from this left or right
+  var oldRight = matchPairs[selectedLeft];
+  if(oldRight!==undefined){
+    document.getElementById('mr-'+oldRight).classList.remove('matched');
+    // Release old pair color
+    if(pairColors[selectedLeft]!==undefined){
+      var oldPC = pairColors[selectedLeft];
+      document.getElementById('ml-'+selectedLeft).classList.remove('pair-'+oldPC);
+      document.getElementById('mr-'+oldRight).classList.remove('pair-'+oldPC);
+      releasePairColor(oldPC);
+    }
+  }
+  // If this right was already matched to another left, remove that
+  for(var k in matchPairs){
+    if(matchPairs[k]===idx && parseInt(k)!==selectedLeft){
+      document.getElementById('mr-'+idx).classList.remove('matched');
+      document.getElementById('ml-'+k).classList.remove('matched');
+      if(pairColors[k]!==undefined){
+        document.getElementById('ml-'+k).classList.remove('pair-'+pairColors[k]);
+        document.getElementById('mr-'+idx).classList.remove('pair-'+pairColors[k]);
+        releasePairColor(pairColors[k]);
+        delete pairColors[k];
+      }
+      delete matchPairs[k];
+    }
+  }
+
+  matchPairs[selectedLeft] = idx;
+
+  // Assign a new pair color
+  var pc = getPairColor();
+  pairColors[selectedLeft] = pc;
+  usedColors.push(pc);
+  document.getElementById('ml-'+selectedLeft).classList.add('pair-'+pc,'matched');
+  document.getElementById('mr-'+idx).classList.add('pair-'+pc,'matched');
+  document.getElementById('ml-'+selectedLeft).classList.remove('selected');
+  selectedLeft = null;
+}
+
+function submitMatch(){
+  var round = matchRounds[matchRound];
+  if(Object.keys(matchPairs).length < round.pairs.length){
+    alert('请完成全部 '+round.pairs.length+' 对连线再提交');
+    return;
+  }
+  matchSubmitted = true;
+  var correct = 0;
+  round.pairs.forEach(function(p,i){
+    correctMatch[i] = i;
+    if(matchPairs[i]===i) correct++;
+  });
+
+  // Overlay results on top of pair colors
+  round.pairs.forEach(function(p,i){
+    var leftEl = document.getElementById('ml-'+i);
+    var rightEl = document.getElementById('mr-'+matchPairs[i]);
+    if(matchPairs[i]===i){
+      if(leftEl)leftEl.classList.add('matched-right');
+      if(rightEl)rightEl.classList.add('matched-right');
+    }else{
+      if(leftEl)leftEl.classList.add('matched-wrong');
+      if(rightEl)rightEl.classList.add('matched-wrong');
+      if(leftEl)leftEl.title = '正确答案: ' + round.pairs[i].right;
+    }
+  });
+
+  var scoreEl = document.getElementById('matchScore');
+  scoreEl.textContent = '✅ '+correct+' / '+round.pairs.length+' 正确';
+  if(correct===round.pairs.length){
+    scoreEl.textContent += ' 🎉 满分！';
+    if(matchRound < matchRounds.length-1){
+      document.getElementById('nextRoundBtn').style.display = 'inline-block';
+    }else{
+      scoreEl.textContent += ' 全部三轮完成！';
+    }
+  }
+
+  document.querySelectorAll('#leftCol .match-item, #rightCol .match-item').forEach(function(el){
+    el.style.cursor = 'default';
+  });
+}
+
+function nextMatchRound(){
+  if(matchRound < matchRounds.length-1){
+    matchRound++;
+    loadMatchRound();
+  }
+}
+
+function resetMatch(){
+  loadMatchRound();
+}
+
+// ── Init ──
+loadMatchRound();
+</script>
+</body>
+</html>

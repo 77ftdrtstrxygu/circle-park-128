@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>食物旅行记 · 消化系统大冒险</title>
+<style>
+:root {
+  --bg: #fff8f0; --card: #ffffff; --text: #5d4037;
+  --orange: #e67e22; --orange-l: #fdebd0; --red: #e74c3c; --red-l: #fadbd8;
+  --blue: #2980b9; --blue-l: #d6eaf8; --green: #27ae60; --green-l: #d5f5e3;
+  --purple: #8e44ad; --purple-l: #ebdef0; --yellow: #f1c40f;
+  --shadow: 0 3px 12px rgba(0,0,0,.08); --radius: 12px;
+  --font: "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font); background: var(--bg); color: var(--text);
+  max-width: 680px; margin: 0 auto; padding: 16px 12px 80px;
+  min-height: 100vh; user-select: none; -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── Header ── */
+h1 { text-align: center; font-size: 1.6rem; color: var(--orange); margin-bottom: 2px; }
+.sub { text-align: center; font-size: .85rem; color: #999; margin-bottom: 14px; }
+
+/* ── Progress Bar ── */
+.progress { display: flex; justify-content: center; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+.prog-dot {
+  width: 44px; height: 44px; border-radius: 50%; background: #e0e0e0;
+  display: flex; align-items: center; justify-content: center; font-size: 1.2rem;
+  transition: all .3s; position: relative;
+}
+.prog-dot.done { background: var(--green-l); box-shadow: 0 0 0 3px var(--green); }
+.prog-dot.current { background: var(--orange-l); box-shadow: 0 0 0 3px var(--orange); animation: pulse .8s infinite; }
+.prog-dot.locked { background: #e8e8e8; opacity: .5; }
+@keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.15); } }
+
+/* ── Main Card ── */
+.station {
+  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 20px; text-align: center; min-height: 280px; position: relative;
+  transition: opacity .4s;
+}
+.station.hidden { display: none; }
+.station-title { font-size: 2.4rem; margin-bottom: 4px; }
+.station-name { font-size: 1.2rem; font-weight: 700; color: var(--orange); margin-bottom: 6px; }
+.station-desc { font-size: .88rem; color: #888; margin-bottom: 14px; }
+
+/* ── Interaction areas ── */
+.food-block {
+  display: inline-block; font-size: 4rem; cursor: pointer; transition: transform .1s, opacity .2s;
+  user-select: none; position: relative;
+}
+.food-block:active { transform: scale(.9); }
+.food-bite { position: absolute; font-size: 1.2rem; animation: biteUp .6s forwards; pointer-events: none; }
+@keyframes biteUp { 0% { opacity:1; transform: translateY(0) scale(1); } 100% { opacity:0; transform: translateY(-40px) scale(.5); } }
+.chew-counter { font-size: 1.5rem; font-weight: 700; color: var(--orange); margin: 8px 0; }
+
+/* Esophagus tube */
+.tube-wrap { position: relative; width: 80px; height: 180px; margin: 0 auto; border: 3px solid #cba07a; border-radius: 40px; background: #fdf2e9; overflow: hidden; }
+.tube-ball { position: absolute; width: 32px; height: 32px; background: #f0c27a; border-radius: 50%; left: 50%; transform: translateX(-50%); }
+.tube-wave { position: absolute; left: 2px; right: 2px; height: 6px; background: rgba(230,126,34,.5); border-radius: 3px; top: -6px; }
+.tube-zone {
+  position: absolute; left: 0; right: 0; top: 40%; height: 20%;
+  background: rgba(39,174,96,.12); border-top: 2px dashed rgba(39,174,96,.35);
+  border-bottom: 2px dashed rgba(39,174,96,.35); pointer-events: none;
+}
+.peri-btn { margin-top: 10px; font-size: 1.4rem; padding: 10px 28px; border: none; border-radius: 24px; background: var(--orange); color: #fff; cursor: pointer; transition: transform .1s, background .25s; }
+.peri-btn:active { transform: scale(.93); }
+.peri-btn.good { background: var(--green); }
+.peri-btn.flash-red { background: var(--red); }
+.peri-counter { font-size: .9rem; color: #888; margin-top: 4px; }
+.peri-hint { font-size: .75rem; color: var(--green); margin-top: 2px; min-height: 18px; }
+
+/* Stomach */
+.stomach-bag {
+  position: relative; width: 180px; height: 160px; margin: 0 auto;
+  background: radial-gradient(ellipse at 30% 20%, #fdebd0, #f5cba7);
+  border: 3px solid #cba07a; border-radius: 0 0 50% 50% / 0 0 60% 60%;
+  cursor: grab; overflow: hidden;
+}
+.stomach-bag:active { cursor: grabbing; }
+.acid-drip { position: absolute; width: 4px; height: 12px; background: #f9e44c; border-radius: 2px; animation: dripFall .8s forwards; }
+@keyframes dripFall { 0% { opacity:1; transform: translateY(0); } 100% { opacity:0; transform: translateY(60px); } }
+.stir-counter { margin-top: 10px; font-size: 1.1rem; font-weight: 700; color: var(--orange); }
+.stir-ring { position: absolute; border: 3px dashed rgba(230,126,34,.6); border-radius: 50%; pointer-events: none; animation: ringSpin 1.5s linear infinite; display: none; }
+@keyframes ringSpin { to { transform: rotate(360deg); } }
+
+/* Small intestine */
+.gut-tube {
+  position: relative; width: 100%; height: 140px; margin: 0 auto;
+  background: #fdf2e9; border: 3px solid #e8b88a; border-radius: 20px;
+  display: flex; align-items: center; justify-content: space-around; padding: 0 20px; flex-wrap: wrap;
+}
+.nutrient-ball {
+  width: 38px; height: 38px; border-radius: 50%; cursor: pointer; display: flex;
+  align-items: center; justify-content: center; font-size: 1.2rem;
+  transition: transform .15s, box-shadow .15s; border: 2px solid transparent;
+}
+.nutrient-ball:active { transform: scale(.92); }
+.nutrient-ball.selected {
+  border-color: #f39c12; box-shadow: 0 0 14px rgba(243,156,18,.6);
+  transform: scale(1.15); animation: popPulse .6s ease-in-out infinite;
+}
+@keyframes popPulse { 0%,100% { transform: scale(1.15); } 50% { transform: scale(1.25); } }
+.nutrient-ball.glucose { background: #aed6f1; box-shadow: 0 0 6px rgba(41,128,185,.3); }
+.nutrient-ball.amino   { background: #f5b7b1; box-shadow: 0 0 6px rgba(231,76,60,.3); }
+.nutrient-ball.fatty   { background: #f9e79f; box-shadow: 0 0 6px rgba(241,196,15,.3); }
+.nutrient-ball.absorbed { animation: absorbPop .35s forwards; pointer-events: none; }
+.blood-vessel {
+  position: absolute; right: 14px; top: 10px; bottom: 10px; width: 32px;
+  background: linear-gradient(180deg, #e74c3c, #c0392b); border-radius: 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2px; padding: 6px 0; z-index: 1; cursor: pointer;
+  transition: box-shadow .3s, transform .15s; border: 2px solid transparent;
+}
+.blood-vessel.glow {
+  border-color: #f1c40f; box-shadow: 0 0 18px rgba(241,196,15,.7);
+  animation: vesselPulse .5s ease-in-out infinite;
+}
+@keyframes vesselPulse { 0%,100% { box-shadow: 0 0 18px rgba(241,196,15,.7); } 50% { box-shadow: 0 0 28px rgba(241,196,15,1); } }
+.blood-vessel::after { content: "血管"; color: #fff; font-size: .55rem; writing-mode: vertical-rl; }
+.blood-vessel .bounce-arrow {
+  position: absolute; right: 38px; top: 50%; transform: translateY(-50%);
+  font-size: 1.2rem; animation: arrowBounce .5s ease-in-out infinite; display: none;
+}
+.blood-vessel.glow .bounce-arrow { display: block; }
+@keyframes arrowBounce { 0%,100% { transform: translateY(-50%) translateX(0); } 50% { transform: translateY(-50%) translateX(-4px); } }
+.nutrient-count { font-size: 1.1rem; font-weight: 700; color: var(--blue); margin-bottom: 6px; }
+.nutrient-instruction { font-size: .78rem; color: #888; margin-bottom: 8px; min-height: 18px; }
+
+/* Large intestine */
+.water-drops { position: relative; width: 100%; height: 130px; margin: 0 auto; background: #fdf6e3; border: 3px solid #cba07a; border-radius: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 8px; }
+.water-drop {
+  font-size: 1.8rem; cursor: pointer; transition: transform .2s, opacity .3s;
+  animation: float 2s ease-in-out infinite;
+}
+.water-drop:nth-child(odd) { animation-delay: .5s; }
+.water-drop:nth-child(3n) { animation-delay: 1s; }
+@keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.water-drop.absorbed { animation: absorbPop .4s forwards; pointer-events: none; }
+@keyframes absorbPop { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(.3); opacity: 0; } }
+.water-meter { font-size: 1.2rem; font-weight: 700; color: var(--blue); margin-bottom: 4px; }
+
+/* ── Knowledge Bubble ── */
+.bubble {
+  display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  background: var(--card); border-radius: var(--radius); box-shadow: 0 8px 30px rgba(0,0,0,.2);
+  padding: 20px 24px; max-width: 340px; text-align: center; z-index: 100;
+  animation: bubbleIn .3s ease;
+}
+@keyframes bubbleIn { 0% { transform: translate(-50%,-50%) scale(.7); opacity: 0; } 100% { transform: translate(-50%,-50%) scale(1); opacity: 1; } }
+.bubble.show { display: block; }
+.bubble h3 { font-size: 1.2rem; margin-bottom: 8px; color: var(--orange); }
+.bubble p { font-size: .9rem; line-height: 1.6; color: #666; }
+.bubble button {
+  margin-top: 10px; padding: 7px 22px; border: none; border-radius: 20px;
+  background: var(--orange); color: #fff; font-size: .9rem; cursor: pointer;
+}
+
+/* ── Backdrop ── */
+.backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.25); z-index: 99; }
+.backdrop.show { display: block; }
+
+/* ── Final Screen ── */
+.final-screen { display: none; text-align: center; padding: 24px 0; }
+.final-screen.show { display: block; }
+.final-screen h2 { font-size: 2rem; color: var(--green); margin-bottom: 8px; }
+.stars { font-size: 3rem; margin: 10px 0; }
+.nutrition-list { text-align: left; display: inline-block; font-size: .95rem; line-height: 2; margin: 10px 0; }
+.nutrition-list span { font-size: 1.4rem; }
+.retry-btn {
+  margin-top: 16px; padding: 10px 28px; border: none; border-radius: 24px;
+  background: var(--green); color: #fff; font-size: 1rem; cursor: pointer;
+}
+
+/* ── Mascot ── */
+.mascot {
+  position: fixed; bottom: 16px; right: 16px; font-size: 2.2rem; cursor: pointer;
+  z-index: 50; animation: mascotBounce 2s infinite;
+}
+@keyframes mascotBounce { 0%,100% { transform: translateY(0); } 30% { transform: translateY(-10px); } }
+.mascot-tip {
+  display: none; position: fixed; bottom: 70px; right: 12px;
+  background: #fff; border: 2px solid var(--orange); border-radius: 8px;
+  padding: 8px 12px; font-size: .82rem; max-width: 200px; z-index: 51; box-shadow: 0 2px 8px rgba(0,0,0,.1);
+}
+.mascot-tip.show { display: block; }
+
+/* ── Sound toggle ── */
+.sound-toggle {
+  position: fixed; top: 10px; right: 10px; font-size: 1.4rem; cursor: pointer; z-index: 50;
+  background: var(--card); border: 1px solid #ddd; border-radius: 50%;
+  width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
+}
+</style>
+</head>
+<body>
+
+<div class="sound-toggle" onclick="toggleSound()" id="soundBtn">🔊</div>
+
+<h1>🍚 食物旅行记</h1>
+<div class="sub">点击屏幕开始你的消化冒险吧！</div>
+
+<!-- Progress -->
+<div class="progress" id="progressBar">
+  <div class="prog-dot current" id="dot0" title="口腔">🦷</div>
+  <div class="prog-dot locked" id="dot1" title="食道">🚇</div>
+  <div class="prog-dot locked" id="dot2" title="胃">🫕</div>
+  <div class="prog-dot locked" id="dot3" title="小肠">🌀</div>
+  <div class="prog-dot locked" id="dot4" title="大肠">💧</div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- STATION 0: MOUTH -->
+<div class="station" id="st0">
+  <div class="station-title">🦷</div>
+  <div class="station-name">第1站 · 口腔</div>
+  <div class="station-desc">快点把食物嚼碎！连续点击👇</div>
+  <div class="food-block" id="foodBlock" onclick="chewIt()">🥟</div>
+  <div class="chew-counter" id="chewCount">0 / 8</div>
+</div>
+
+<!-- STATION 1: ESOPHAGUS -->
+<div class="station hidden" id="st1">
+  <div class="station-title">🚇</div>
+  <div class="station-name">第2站 · 食道</div>
+  <div class="station-desc">当波浪走到绿色区域时点击按钮！</div>
+  <div class="tube-wrap" id="tubeWrap">
+    <div class="tube-zone"></div>
+    <div class="tube-wave" id="tubeWave"></div>
+    <div class="tube-ball" id="tubeBall" style="top:5px;"></div>
+  </div>
+  <button class="peri-btn" id="periBtn" onclick="pushPeri()">👇 推！</button>
+  <div class="peri-hint" id="periHint">等波浪走到绿区再点~</div>
+  <div class="peri-counter" id="periCounter">0 / 3 次成功推动</div>
+</div>
+
+<!-- STATION 2: STOMACH -->
+<div class="station hidden" id="st2">
+  <div class="station-title">🫕</div>
+  <div class="station-name">第3站 · 胃</div>
+  <div class="station-desc">在胃袋里画圈搅拌食物！</div>
+  <div class="stomach-bag" id="stomachBag"
+    onmousedown="startStir(event)" onmouseup="stopStir()" onmouseleave="stopStir()"
+    ontouchstart="startStir(event)" ontouchend="stopStir()" ontouchleave="stopStir()"
+    onmousemove="doStir(event)" ontouchmove="doStir(event)">
+  </div>
+  <div class="stir-counter" id="stirCount">旋转 0 / 5 圈</div>
+  <div class="stir-ring" id="stirRing" style="width:80px;height:80px;top:40px;left:50px;"></div>
+</div>
+
+<!-- STATION 3: SMALL INTESTINE -->
+<div class="station hidden" id="st3">
+  <div class="station-title">🌀</div>
+  <div class="station-name">第4站 · 小肠</div>
+  <div class="station-desc">点击小球选中它，再点右边的血管送进去！</div>
+  <div class="nutrient-count" id="nutrientCount">已吸收：0 / 6</div>
+  <div class="nutrient-instruction" id="nutrientInstruction">👆 先点一个小球选中它</div>
+  <div class="gut-tube" id="gutTube">
+    <div class="blood-vessel" id="bloodVessel"><span class="bounce-arrow">👈</span></div>
+  </div>
+</div>
+
+<!-- STATION 4: LARGE INTESTINE -->
+<div class="station hidden" id="st4">
+  <div class="station-title">💧</div>
+  <div class="station-name">第5站 · 大肠</div>
+  <div class="station-desc">快把多余的水分收回来！点击水滴💧</div>
+  <div class="water-meter" id="waterMeter">💧 0 / 10</div>
+  <div class="water-drops" id="waterDrops"></div>
+</div>
+
+<!-- FINAL SCREEN -->
+<div class="final-screen" id="finalScreen">
+  <h2>🎉 恭喜！食物旅行完成！</h2>
+  <div class="stars">⭐⭐⭐</div>
+  <p style="color:#888;">你帮助身体吸收了所有营养！</p>
+  <div class="nutrition-list">
+    <span>🍬</span> 葡萄糖 → 给细胞提供能量<br>
+    <span>🥩</span> 氨基酸 → 建造新细胞<br>
+    <span>🧈</span> 脂肪酸 → 储存备用能量
+  </div>
+  <div style="margin-top:14px;font-size:.9rem;color:var(--orange);font-weight:600;">
+    💡 超级知识点：消化把大食物拆小，<br>吸收把小营养搬进血液——两件事缺一不可！
+  </div>
+  <button class="retry-btn" onclick="restartGame()">🔄 再玩一次</button>
+</div>
+
+<!-- Knowledge Bubble -->
+<div class="backdrop" id="backdrop" onclick="closeBubble()"></div>
+<div class="bubble" id="bubble">
+  <h3 id="bubbleTitle">💡</h3>
+  <p id="bubbleText"></p>
+  <button onclick="closeBubble()">知道啦！继续前进 →</button>
+</div>
+
+<!-- Mascot -->
+<div class="mascot" onclick="toggleMascotTip()" title="点我求助">🍙</div>
+<div class="mascot-tip" id="mascotTip">点我教你玩！</div>
+
+<!-- Audio -->
+<script>
+// ── State ──
+let currentStation = 0; // 0-4
+let soundOn = true;
+let stationDone = [false, false, false, false, false];
+
+// ── Sound ──
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playBeep(freq, dur, type='sine') {
+  if (!soundOn) return;
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.type = type; o.frequency.value = freq; g.gain.value = 0.08;
+  o.connect(g); g.connect(audioCtx.destination);
+  o.start(); o.stop(audioCtx.currentTime + dur);
+}
+function toggleSound() {
+  soundOn = !soundOn;
+  document.getElementById('soundBtn').textContent = soundOn ? '🔊' : '🔇';
+}
+
+// ── Progress ──
+function updateProgress() {
+  for (let i = 0; i < 5; i++) {
+    const dot = document.getElementById('dot'+i);
+    dot.className = 'prog-dot';
+    if (stationDone[i]) dot.classList.add('done');
+    else if (i === currentStation) dot.classList.add('current');
+    else dot.classList.add('locked');
+  }
+  // Hide all stations, show current
+  for (let i = 0; i < 5; i++) {
+    document.getElementById('st'+i).classList.add('hidden');
+  }
+  document.getElementById('st'+currentStation).classList.remove('hidden');
+}
+
+// ── Knowledge Bubble ──
+function showBubble(title, text) {
+  document.getElementById('bubbleTitle').textContent = '💡 ' + title;
+  document.getElementById('bubbleText').textContent = text;
+  document.getElementById('bubble').classList.add('show');
+  document.getElementById('backdrop').classList.add('show');
+  playBeep(660, 0.15); playBeep(880, 0.2, 'triangle');
+}
+function closeBubble() {
+  document.getElementById('bubble').classList.remove('show');
+  document.getElementById('backdrop').classList.remove('show');
+  if (currentStation < 5) {
+    advanceStation();
+  }
+}
+
+function advanceStation() {
+  // Cancel any running animation from current station
+  if (currentStation === 1 && animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+  stationDone[currentStation] = true;
+  currentStation++;
+  if (currentStation > 4) {
+    // All done - show final
+    document.querySelectorAll('.station').forEach(s => s.classList.add('hidden'));
+    document.getElementById('finalScreen').classList.add('show');
+    updateProgress();
+    playBeep(440, 0.1); playBeep(554, 0.1); playBeep(660, 0.3);
+    return;
+  }
+  updateProgress();
+  initStation(currentStation);
+}
+
+// ── Station Init ──
+function initStation(idx) {
+  if (idx === 1) initEsophagus();
+  if (idx === 2) initStomach();
+  if (idx === 3) initSmallIntestine();
+  if (idx === 4) initLargeIntestine();
+}
+
+// ══════════════════════════════════════
+// STATION 0: MOUTH - Click to chew
+let chewCount = 0;
+function chewIt() {
+  if (stationDone[0]) return;
+  chewCount++;
+  document.getElementById('chewCount').textContent = chewCount + ' / 8';
+  // Bite particle
+  const block = document.getElementById('foodBlock');
+  const bite = document.createElement('span');
+  bite.className = 'food-bite';
+  bite.textContent = '✨';
+  bite.style.left = (Math.random() * 40 + 30) + '%';
+  bite.style.top = (Math.random() * 30 + 20) + '%';
+  block.appendChild(bite);
+  setTimeout(() => bite.remove(), 600);
+  // Scale down
+  const scale = 1 - (chewCount * 0.07);
+  block.style.transform = `scale(${Math.max(scale, 0.45)})`;
+  playBeep(220 + chewCount * 30, 0.08);
+  if (chewCount >= 8) {
+    block.style.opacity = '0.3';
+    showBubble('口腔的秘密',
+      '牙齿把大块食物磨成小块——这叫物理消化。唾液里的淀粉酶同时开工，把淀粉初步分解。所以嚼馒头会越嚼越甜！');
+  }
+}
+
+// ══════════════════════════════════════
+// STATION 1: ESOPHAGUS - Rhythm click (revised)
+let periCount = 0;
+let periPhase = 0;   // 0 = wave OUTSIDE zone, 1 = wave INSIDE zone (click now), 2 = already clicked this round
+let waveY = -6;      // current wave top position in px
+let waveSpeed = 1.2; // px per frame (~72px/s at 60fps → full tube in 2.5s)
+let animFrame = null;
+let ballTop = 5;     // ball position, clamped 5–150
+
+function initEsophagus() {
+  periCount = 0; periPhase = 0; waveY = -6; ballTop = 5;
+  document.getElementById('periCounter').textContent = '0 / 3 次成功推动';
+  document.getElementById('tubeBall').style.top = ballTop + 'px';
+  document.getElementById('tubeWave').style.top = waveY + 'px';
+  document.getElementById('periBtn').textContent = '👇 推！';
+  document.getElementById('periBtn').className = 'peri-btn';
+  document.getElementById('periHint').textContent = '等波浪走到绿区再点~';
+  startPeriWave();
+}
+
+function startPeriWave() {
+  if (stationDone[1]) return;
+  // Reset wave to top
+  waveY = -6;
+  document.getElementById('tubeWave').style.top = waveY + 'px';
+  periPhase = 0;
+  document.getElementById('periBtn').className = 'peri-btn';
+  document.getElementById('periBtn').textContent = '👇 推！';
+  document.getElementById('periHint').textContent = '等波浪走到绿区再点~';
+  if (animFrame) cancelAnimationFrame(animFrame);
+  animateWave();
+}
+
+function animateWave() {
+  if (stationDone[1]) { if (animFrame) cancelAnimationFrame(animFrame); return; }
+
+  waveY += waveSpeed;
+  document.getElementById('tubeWave').style.top = waveY + 'px';
+
+  // Zone boundaries: tube height 180px, green zone = top 40%–60% = 72px–108px
+  const zoneTop = 72, zoneBot = 108;
+
+  if (waveY >= zoneTop && waveY <= zoneBot && periPhase === 0) {
+    // Entered the zone
+    periPhase = 1;
+    document.getElementById('periBtn').classList.add('good');
+    document.getElementById('periBtn').textContent = '⏰ 就是现在！';
+    document.getElementById('periHint').textContent = '快按！波浪在绿区！';
+  } else if (waveY > zoneBot && periPhase === 1) {
+    // Left the zone without click — missed this round
+    periPhase = 0;
+    document.getElementById('periBtn').classList.remove('good');
+    document.getElementById('periBtn').textContent = '👇 推！（等下一波）';
+    document.getElementById('periHint').textContent = '没关系，下一波来的时候再按~';
+  }
+
+  // Wave reached bottom: reset
+  if (waveY > 180) {
+    document.getElementById('periBtn').classList.remove('good');
+    if (periPhase !== 2) { periPhase = 0; }
+    document.getElementById('periBtn').textContent = '👇 推！';
+    setTimeout(() => { startPeriWave(); }, 200);
+    return;
+  }
+
+  animFrame = requestAnimationFrame(animateWave);
+}
+
+function pushPeri() {
+  if (stationDone[1]) return;
+
+  if (periPhase === 1) {
+    // Correct timing — push!
+    periCount++;
+    document.getElementById('periCounter').textContent = periCount + ' / 3 次成功推动';
+    ballTop -= 30;
+    ballTop = Math.max(5, ballTop);
+    document.getElementById('tubeBall').style.top = ballTop + 'px';
+    playBeep(440, 0.1); playBeep(660, 0.15);
+    document.getElementById('periBtn').classList.remove('good');
+    document.getElementById('periBtn').textContent = '✅ 推下去了！';
+    document.getElementById('periHint').textContent = '成功！';
+    periPhase = 2; // Mark this round as used
+
+    if (periCount >= 3) {
+      // All done
+      if (animFrame) cancelAnimationFrame(animFrame);
+      setTimeout(() => showBubble('食道的秘密',
+        '即使你倒立吃东西，食物也能到达胃——因为食道的肌肉会像挤牙膏一样蠕动，把食物推下去，不靠重力！'), 400);
+    } else {
+      // Wait for wave to finish, then start new round
+      setTimeout(() => { if (!stationDone[1]) startPeriWave(); }, 500);
+    }
+  } else if (periPhase === 0) {
+    // Too early — flash red hint, no penalty
+    document.getElementById('periBtn').classList.add('flash-red');
+    document.getElementById('periHint').textContent = '太早了！波浪还没到绿区呢~';
+    playBeep(200, 0.15, 'square');
+    setTimeout(() => { document.getElementById('periBtn').classList.remove('flash-red'); }, 300);
+  } else if (periPhase === 2) {
+    // Already clicked this round — just wait
+    document.getElementById('periHint').textContent = '这波已经推过了，等下一波~';
+  }
+}
+
+// ══════════════════════════════════════
+// STATION 2: STOMACH - Drag to stir
+let stirAngle = 0;
+let stirRounds = 0;
+let lastStirAngle = 0;
+let stirring = false;
+function initStomach() {
+  stirRounds = 0; stirAngle = 0; lastStirAngle = 0; stirring = false;
+  document.getElementById('stirCount').textContent = '旋转 0 / 5 圈';
+  document.getElementById('stirRing').style.display = 'none';
+}
+function getAngle(cx, cy, x, y) { return Math.atan2(y - cy, x - cx) * 180 / Math.PI; }
+function startStir(e) {
+  if (stationDone[2]) return;
+  e.preventDefault();
+  stirring = true;
+  document.getElementById('stirRing').style.display = 'block';
+  const bag = document.getElementById('stomachBag');
+  const rect = bag.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const pt = e.touches ? e.touches[0] : e;
+  lastStirAngle = getAngle(cx, cy, pt.clientX, pt.clientY);
+}
+function stopStir() {
+  stirring = false;
+  document.getElementById('stirRing').style.display = 'none';
+  if (stirRounds >= 5 && !stationDone[2]) {
+    // Drip some acid particles
+    const bag = document.getElementById('stomachBag');
+    for (let i = 0; i < 5; i++) {
+      const drip = document.createElement('span');
+      drip.className = 'acid-drip';
+      drip.style.left = (Math.random() * 70 + 15) + '%';
+      drip.style.top = (Math.random() * 50) + 'px';
+      drip.style.animationDelay = (i * 0.1) + 's';
+      bag.appendChild(drip);
+      setTimeout(() => drip.remove(), 800 + i * 100);
+    }
+    showBubble('胃的秘密',
+      '胃像一个大搅拌机，一边挤一边倒酸水——胃液的pH值只有1-2，比醋还酸！胃蛋白酶在这里把蛋白质切小块。胃自己不会被消化，因为它每分钟分泌一层新黏液保护自己。');
+  }
+}
+function doStir(e) {
+  if (!stirring || stationDone[2]) return;
+  e.preventDefault();
+  const bag = document.getElementById('stomachBag');
+  const rect = bag.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const pt = e.touches ? e.touches[0] : e;
+  const ang = getAngle(cx, cy, pt.clientX, pt.clientY);
+  let diff = ang - lastStirAngle;
+  if (diff > 180) diff -= 360;
+  if (diff < -180) diff += 360;
+  stirAngle += diff;
+  if (Math.abs(stirAngle) > 340) {
+    const dir = stirAngle > 0 ? 1 : -1;
+    stirRounds++;
+    stirAngle -= dir * 360;
+    document.getElementById('stirCount').textContent = '旋转 ' + stirRounds + ' / 5 圈';
+    document.getElementById('stirRing').style.width = (60 + stirRounds * 15) + 'px';
+    document.getElementById('stirRing').style.height = (60 + stirRounds * 15) + 'px';
+    playBeep(300 + stirRounds * 40, 0.1);
+  }
+  lastStirAngle = ang;
+}
+
+// ══════════════════════════════════════
+// STATION 3: SMALL INTESTINE - Click to select + click vessel to absorb
+let nutrientAbsorbed = 0;
+let selectedBall = null;
+
+function initSmallIntestine() {
+  nutrientAbsorbed = 0;
+  selectedBall = null;
+  document.getElementById('nutrientCount').textContent = '已吸收：0 / 6';
+  document.getElementById('nutrientInstruction').textContent = '👆 先点一个小球选中它';
+  const tube = document.getElementById('gutTube');
+  tube.querySelectorAll('.nutrient-ball').forEach(b => b.remove());
+  const vessel = document.getElementById('bloodVessel');
+  vessel.classList.remove('glow');
+
+  const types = ['glucose','glucose','glucose','amino','amino','fatty','glucose','amino'];
+  types.sort(() => Math.random() - 0.5);
+  types.forEach(t => {
+    const ball = document.createElement('div');
+    ball.className = 'nutrient-ball ' + t;
+    const emoji = t === 'glucose' ? '🍬' : t === 'amino' ? '🥩' : '🧈';
+    ball.textContent = emoji;
+    ball.dataset.type = t;
+    ball.addEventListener('click', function(e) { selectBall(ball, e); });
+    ball.addEventListener('touchend', function(e) { e.preventDefault(); selectBall(ball, e); });
+    tube.insertBefore(ball, vessel);
+  });
+}
+
+function selectBall(ball, e) {
+  if (stationDone[3]) return;
+  if (ball.classList.contains('absorbed')) return;
+
+  if (selectedBall === ball) {
+    // Deselect
+    ball.classList.remove('selected');
+    selectedBall = null;
+    document.getElementById('bloodVessel').classList.remove('glow');
+    document.getElementById('nutrientInstruction').textContent = '👆 先点一个小球选中它';
+    playBeep(350, 0.06);
+  } else {
+    // Deselect previous
+    if (selectedBall) selectedBall.classList.remove('selected');
+    // Select new
+    ball.classList.add('selected');
+    selectedBall = ball;
+    document.getElementById('bloodVessel').classList.add('glow');
+    document.getElementById('nutrientInstruction').textContent = '👉 现在点右边的血管！';
+    playBeep(660, 0.08);
+  }
+}
+
+function absorbIntoVessel() {
+  if (stationDone[3]) return;
+  if (!selectedBall) {
+    document.getElementById('nutrientInstruction').textContent = '先点一个小球选中，再点血管~';
+    return;
+  }
+  const ball = selectedBall;
+  ball.classList.remove('selected');
+  ball.classList.add('absorbed');
+  selectedBall = null;
+  document.getElementById('bloodVessel').classList.remove('glow');
+
+  nutrientAbsorbed++;
+  document.getElementById('nutrientCount').textContent = '已吸收：' + nutrientAbsorbed + ' / 6';
+  document.getElementById('nutrientInstruction').textContent = '✅ 吸收成功！再选下一个~';
+  playBeep(520, 0.1); playBeep(780, 0.15);
+
+  setTimeout(() => {
+    ball.remove();
+    if (!stationDone[3]) {
+      document.getElementById('nutrientInstruction').textContent = '👆 先点一个小球选中它';
+    }
+  }, 350);
+
+  if (nutrientAbsorbed >= 6) {
+    setTimeout(() => {
+      document.getElementById('nutrientInstruction').textContent = '🎉 全部吸收完毕！';
+      showBubble('小肠的秘密',
+        '小肠是吸收营养的主角！它的内壁布满绒毛——像地毯一样，把表面积扩大了几十倍。葡萄糖、氨基酸、脂肪酸就是从这些绒毛尖尖钻进血管，运往全身。');
+    }, 500);
+  }
+}
+
+// Bind vessel click
+document.getElementById('bloodVessel').addEventListener('click', function(e) { e.stopPropagation(); absorbIntoVessel(); });
+document.getElementById('bloodVessel').addEventListener('touchend', function(e) { e.preventDefault(); e.stopPropagation(); absorbIntoVessel(); });
+
+// ══════════════════════════════════════
+// STATION 4: LARGE INTESTINE - Click water drops
+let waterAbsorbed = 0;
+function initLargeIntestine() {
+  waterAbsorbed = 0;
+  document.getElementById('waterMeter').textContent = '💧 0 / 10';
+  const container = document.getElementById('waterDrops');
+  container.innerHTML = '';
+  for (let i = 0; i < 14; i++) {
+    const drop = document.createElement('span');
+    drop.className = 'water-drop';
+    drop.textContent = '💧';
+    drop.style.animationDelay = (Math.random() * 2) + 's';
+    drop.onclick = function() { absorbWater(drop); };
+    container.appendChild(drop);
+  }
+}
+function absorbWater(drop) {
+  if (stationDone[4]) return;
+  if (drop.classList.contains('absorbed')) return;
+  drop.classList.add('absorbed');
+  waterAbsorbed++;
+  document.getElementById('waterMeter').textContent = '💧 ' + waterAbsorbed + ' / 10';
+  playBeep(800, 0.08);
+  setTimeout(() => drop.remove(), 400);
+  if (waterAbsorbed >= 10) {
+    setTimeout(() => {
+      document.getElementById('waterDrops').innerHTML =
+        '<span style="font-size:3rem;">💩</span><br><span style="font-size:.85rem;color:#888;">剩下的便便该出发了~</span>';
+      setTimeout(() => showBubble('大肠的秘密',
+        '大肠最后一件大事——把水收回来！如果大肠不吸水，你就会拉稀。剩下的食物残渣变成了便便。今天旅行结束！'), 600);
+    }, 500);
+  }
+}
+
+// ── Mascot Tip ──
+function toggleMascotTip() {
+  const tip = document.getElementById('mascotTip');
+  const tips = [
+    '第1站：连续点击食物嚼碎它！',
+    '第2站：等波浪走到绿区再点按钮！',
+    '第3站：按住胃袋画圈搅拌！',
+    '第4站：先点小球选中，再点血管送进去！',
+    '第5站：点击水滴回收水分！'
+  ];
+  const msg = stationDone[currentStation] && currentStation < 4
+    ? tips[currentStation + 1] || tips[4]
+    : tips[currentStation] || tips[0];
+  tip.textContent = '🍙 ' + msg;
+  tip.classList.toggle('show');
+  if (tip.classList.contains('show')) {
+    setTimeout(() => tip.classList.remove('show'), 3000);
+  }
+}
+
+// ── Restart ──
+function restartGame() {
+  if (animFrame) { cancelAnimationFrame(animFrame); animFrame = null; }
+  chewCount = 0;
+  periCount = 0; periPhase = 0; waveY = -6; ballTop = 5;
+  stirRounds = 0; stirAngle = 0; lastStirAngle = 0;
+  nutrientAbsorbed = 0; selectedBall = null; waterAbsorbed = 0;
+  currentStation = 0;
+  stationDone = [false, false, false, false, false];
+  document.getElementById('finalScreen').classList.remove('show');
+  document.getElementById('st0').classList.remove('hidden');
+  document.getElementById('foodBlock').style.transform = 'scale(1)';
+  document.getElementById('foodBlock').style.opacity = '1';
+  document.getElementById('chewCount').textContent = '0 / 8';
+  document.getElementById('periCounter').textContent = '0 / 3 次成功推动';
+  document.getElementById('periHint').textContent = '等波浪走到绿区再点~';
+  document.getElementById('tubeBall').style.top = '5px';
+  document.getElementById('tubeWave').style.top = '-6px';
+  document.getElementById('waterDrops').innerHTML = '';
+  updateProgress();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── Init ──
+updateProgress();
+</script>
+</body>
+</html>

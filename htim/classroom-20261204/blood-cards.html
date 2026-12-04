@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>基础知识卡 · 血液与循环</title>
+<style>
+:root {
+  --bg: #f8f9fa; --card: #fff; --text: #2c3e50; --muted: #7f8c8d;
+  --blue: #2c5f8a; --blue-l: #e8f0f8; --green: #1e8449; --green-l: #eafaf1;
+  --red: #c0392b; --red-l: #fdedec; --orange: #e67e22; --orange-l: #fdebd0;
+  --purple: #8e44ad; --purple-l: #ebdef0;
+  --shadow: 0 2px 10px rgba(0,0,0,.06); --radius: 10px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+  background: var(--bg); color: var(--text); line-height: 1.7;
+  max-width: 940px; margin: 0 auto; padding: 18px 12px 60px;
+}
+h1 { text-align: center; font-size: 1.3rem; color: var(--blue); margin-bottom: 2px; }
+.sub { text-align: center; color: var(--muted); font-size: .78rem; margin-bottom: 14px; }
+
+.tab-nav {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 4px;
+  margin-bottom: 16px; border-bottom: 2px solid #e0e0e0; padding-bottom: 8px;
+}
+.tab-nav button {
+  padding: 6px 10px; border: none; background: transparent; font-size: .76rem;
+  cursor: pointer; color: var(--muted); border-radius: 14px; transition: all .15s; white-space: nowrap;
+}
+.tab-nav button:hover { background: #eef2f7; color: var(--text); }
+.tab-nav button.active { background: var(--blue); color: #fff; font-weight: 600; }
+.tab-content { display: none; }
+.tab-content.active { display: block; animation: fadeIn .3s; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.sec-title { font-size: 1rem; font-weight: 700; color: var(--blue); margin: 10px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--blue-l); }
+
+.flip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; }
+.flip-card { background: transparent; min-height: 200px; perspective: 800px; cursor: pointer; }
+.flip-inner { position: relative; width: 100%; height: 100%; transition: transform .5s; transform-style: preserve-3d; }
+.flip-card.flipped .flip-inner { transform: rotateY(180deg); }
+.flip-front, .flip-back {
+  position: absolute; inset: 0; border-radius: var(--radius);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 8px; backface-visibility: hidden; box-shadow: var(--shadow);
+}
+.flip-front { background: var(--card); border: 2px solid #e0e0e0; }
+.flip-front .emoji { font-size: 1.8rem; }
+.flip-front .label { font-size: .82rem; font-weight: 700; margin-top: 3px; text-align: center; }
+.flip-front .hint { font-size: .66rem; color: var(--muted); margin-top: 2px; }
+.flip-back {
+  background: var(--blue-l); border: 2px solid var(--blue); transform: rotateY(180deg);
+  font-size: .72rem; line-height: 1.5; text-align: left; overflow-y: auto;
+  scrollbar-width: thin; -webkit-overflow-scrolling: touch;
+  justify-content: flex-start; align-items: flex-start; padding: 10px 12px;
+}
+.flip-back::-webkit-scrollbar { width: 4px; }
+.flip-back::-webkit-scrollbar-thumb { background: rgba(0,0,0,.15); border-radius: 2px; }
+.flip-back strong { color: var(--blue); display: block; margin-bottom: 2px; }
+
+.box-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+.info-box {
+  flex: 1; min-width: 180px; background: var(--card); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 12px 14px; font-size: .82rem; line-height: 1.5;
+}
+.info-box.accent-blue { border-left: 3px solid var(--blue); }
+.info-box.accent-red { border-left: 3px solid var(--red); }
+.info-box.accent-green { border-left: 3px solid var(--green); }
+.info-box.accent-orange { border-left: 3px solid var(--orange); }
+.info-box h4 { font-size: .85rem; margin-bottom: 4px; }
+
+.data-table { width: 100%; border-collapse: collapse; font-size: .8rem; margin: 10px 0; }
+.data-table th { background: var(--blue); color: #fff; padding: 6px 8px; text-align: left; font-size: .76rem; }
+.data-table td { padding: 6px 8px; border-bottom: 1px solid #e0e0e0; }
+.data-table tr:nth-child(even) { background: #f8fafc; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .68rem; font-weight: 600; }
+.tag-ox { background: var(--red-l); color: var(--red); }
+.tag-deox { background: var(--blue-l); color: var(--blue); }
+
+.highlight-box {
+  background: linear-gradient(135deg, var(--blue-l), #d4e6f1);
+  border-radius: var(--radius); padding: 14px 18px; text-align: center;
+  font-size: .88rem; font-weight: 700; color: var(--blue); margin: 12px 0;
+}
+
+.compare-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.compare-card {
+  flex: 1; min-width: 160px; background: var(--card); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 12px 14px; text-align: center; border-top: 4px solid transparent;
+}
+.compare-card.card-red { border-top-color: var(--red); }
+.compare-card.card-blue { border-top-color: var(--blue); }
+.compare-card .animal-icon { font-size: 2.2rem; display: block; margin-bottom: 3px; }
+.compare-card h4 { font-size: .85rem; margin-bottom: 4px; }
+.compare-card p { font-size: .76rem; color: var(--muted); line-height: 1.5; text-align: left; }
+
+.circulation-path {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+  gap: 6px; font-size: .78rem; font-weight: 700; margin: 10px 0;
+}
+.path-node { padding: 8px 12px; border-radius: 8px; color: #fff; text-align: center; }
+.path-node.red-bg { background: var(--red); }
+.path-node.blue-bg { background: var(--blue); }
+.path-node.gray-bg { background: #888; }
+.path-arrow { font-size: 1.2rem; color: #aaa; }
+
+.vessel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.vessel-card {
+  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 12px 14px; text-align: center;
+}
+.vessel-card h4 { font-size: .85rem; margin-bottom: 2px; }
+.vessel-card .icon { font-size: 1.6rem; display: block; margin-bottom: 2px; }
+
+@media (max-width: 500px) {
+  .flip-grid { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .tab-nav button { font-size: .7rem; padding: 5px 8px; }
+}
+</style>
+</head>
+<body>
+
+<h1>🩸 基础知识卡 · 血液与循环</h1>
+<div class="sub">脊椎动物应用与消化 · 血液循环模块 · 师生共用</div>
+
+<nav class="tab-nav">
+  <button class="active" onclick="switchTab(0)">🩸 开放vs闭管</button>
+  <button onclick="switchTab(1)">🐟→🐭 心脏演化</button>
+  <button onclick="switchTab(2)">❤️ 心脏结构</button>
+  <button onclick="switchTab(3)">🧪 血液成分</button>
+  <button onclick="switchTab(4)">🔄 体循环+肺循环</button>
+  <button onclick="switchTab(5)">🌊 血管结构</button>
+  <button onclick="switchTab(6)">⏱️ 心脏周期</button>
+</nav>
+
+<!-- ═══ TAB 0: 开放vs闭管 ═══ -->
+<div class="tab-content active" id="tab0">
+  <div class="sec-title">🩸 开放 vs 闭管——两种循环哲学</div>
+  <div class="highlight-box">循环系统的核心功能：把物质（O₂、营养、废物）从<b>交换界面</b>运到<b>每一个细胞</b>。不同的动物用不同的管道方案。</div>
+
+  <div class="flip-grid">
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">🦗</span><span class="label">开放循环</span><span class="hint">血淋巴浸泡细胞</span></div>
+        <div class="flip-back">
+          <strong>🦗 开放循环</strong>
+          管道末端<b>开放</b>进入血腔（hemocoel）。血液=血淋巴（hemolymph），兼具血液+组织液双重身份。<br>
+          代表：昆虫、多数软体动物、甲壳类。<br>
+          关键：昆虫有<b>气管系统</b>单独送O₂→循环系统不需要运氧→开放足够。
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">👤</span><span class="label">闭管循环</span><span class="hint">血液始终在管道中</span></div>
+        <div class="flip-back">
+          <strong>👤 闭管循环</strong>
+          血液<b>始终在血管中</b>流动，不直接接触组织细胞。物质交换通过毛细血管壁↔组织液↔细胞进行。<br>
+          代表：脊椎动物、环节动物（蚯蚓）、头足类（章鱼）。<br>
+          关键：高压+定向→适合<b>高代谢恒温</b>动物。
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">⚖️</span><span class="label">为什么昆虫用开放？</span><span class="hint">不是低级——是够用</span></div>
+        <div class="flip-back">
+          <strong>⚖️ 开放不是"低级"</strong>
+          昆虫代谢率低 + 气管系统单独运O₂→循环系统<b>不需要高压定向</b>—>开放方案<b>刚好够用</b>。<br>
+          人体换成开放循环→血压不够→远端组织缺氧→死亡。<br>
+          核心逻辑：管道方案 = f(代谢率, 体型, 呼吸方式)。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB 1: 心脏腔数演化 ═══ -->
+<div class="tab-content" id="tab1">
+  <div class="sec-title">🐟→🐸→🐊→🐭 心脏腔数的演化——不是"升级"，是适应</div>
+
+  <table class="data-table">
+    <thead><tr><th>动物</th><th>心脏腔数</th><th>循环类型</th><th>含氧/缺氧血</th><th>代谢率</th><th>呼吸方式</th></tr></thead>
+    <tbody>
+      <tr><td>🐟 鱼</td><td>2 腔（1房1室）</td><td><b>单循环</b></td><td>不混合</td><td>低（变温）</td><td>鳃</td></tr>
+      <tr><td>🐸 蛙</td><td>3 腔（2房1室）</td><td>不完全双循环</td><td>⚠️ 在心室中部分混合</td><td>中低（变温）</td><td>肺+皮肤</td></tr>
+      <tr><td>🐢 龟/蜥</td><td>3.5 腔（2房1室+不完全室间隔）</td><td>不完全双循环</td><td>混合减少但仍存在</td><td>中（变温）</td><td>肺</td></tr>
+      <tr><td>🐊 鳄</td><td>4 腔（2房2室）</td><td><b>完全双循环</b></td><td>不混合</td><td>中（变温）</td><td>肺</td></tr>
+      <tr><td>🐦 鸟 / 🐭 哺乳</td><td>4 腔（2房2室）</td><td><b>完全双循环</b></td><td>不混合</td><td>高（恒温）</td><td>肺</td></tr>
+    </tbody>
+  </table>
+
+  <div class="box-row">
+    <div class="info-box accent-green">
+      <h4>🔑 关键逻辑</h4>
+      <p>心脏腔数增加 = 将含氧血和缺氧血<b>越来越完全地分隔</b>。分隔越彻底→运氧效率越高→能支撑更高的代谢率。不是"越高级越好"——是<b>代谢率这个变量推着结构走</b>。鱼的两腔心在水生/变温条件下完全够用。</p>
+    </div>
+    <div class="info-box accent-orange">
+      <h4>⚠️ 三腔心的代价</h4>
+      <p>两栖类只有一个心室→含氧血（来自肺静脉）和缺氧血（来自体静脉）在心室中<b>部分混合</b>→流到全身的血不是100%含氧→运动耐力受限。这就是为什么蛙不能长时间剧烈运动——不是它"不想"，是它的循环系统供氧效率跟不上。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB 2: 心脏结构 ═══ -->
+<div class="tab-content" id="tab2">
+  <div class="sec-title">❤️ 哺乳动物心脏——双泵串联的精密泵站</div>
+
+  <div class="flip-grid">
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">🫀</span><span class="label">四腔总览</span><span class="hint">点击查看详情</span></div>
+        <div class="flip-back">
+          <strong>🫀 四腔心脏总览</strong>
+          心脏被<b>室间隔（septum）</b>纵向分成左右两半。<br>
+          每半各有一个<b>心房（atrium）</b>接受回流血，一个<b>心室（ventricle）</b>泵出血。<br>
+          右心=肺循环泵（低压）<br>
+          左心=体循环泵（高压）<br>
+          左心室壁最厚——需克服全身阻力。
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">🚪</span><span class="label">房室瓣</span><span class="hint">心房→心室单向</span></div>
+        <div class="flip-back">
+          <strong>🚪 房室瓣（AV阀）</strong>
+          右房↔右室：<b>三尖瓣</b>（3片）<br>
+          左房↔左室：<b>二尖瓣</b>（2片，僧帽瓣）<br>
+          功能：心室收缩时<b>关闭</b>→防止血液倒流回心房。<br>
+          瓣膜由<b>腱索+乳头肌</b>牵拉，防止翻入心房。
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">🔒</span><span class="label">动脉瓣</span><span class="hint">心室→动脉单向</span></div>
+        <div class="flip-back">
+          <strong>🔒 动脉瓣（半月瓣）</strong>
+          左室→主动脉：<b>主动脉瓣</b><br>
+          右室→肺动脉：<b>肺动脉瓣</b><br>
+          各三片半月形瓣膜。<br>
+          心室舒张时关闭→防止动脉血倒流回心室。<br>
+          心音"咚（lub）"=房室瓣关闭，"嗒（dub）"=动脉瓣关闭。
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">💪</span><span class="label">左心室壁最厚</span><span class="hint">体循环=高压</span></div>
+        <div class="flip-back">
+          <strong>💪 为什么左心室壁最厚？</strong>
+          左心室需将血泵到<b>全身</b>（克服体循环总阻力）→需要<b>高压</b>（~120 mmHg）。<br>
+          右心室仅需将血泵到<b>肺</b>（阻力仅为体循环1/5-1/10）→低压（~25 mmHg）。<br>
+          壁厚差异反映了<b>后负荷</b>的差异——结构精确对应功能需求。
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">⚡</span><span class="label">窦房结</span><span class="hint">心脏的起搏器</span></div>
+        <div class="flip-back">
+          <strong>⚡ 窦房结（SA node）</strong>
+          位于右心房壁上的特殊心肌细胞群。<br>
+          能<b>自动有节律地兴奋</b>→称为心脏起搏点。<br>
+          兴奋传导：窦房结→心房肌→房室结（AV node）→房室束→浦肯野纤维→心室肌。<br>
+          自主心跳不依赖大脑——离体心脏仍可跳动。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB 3: 血液成分 ═══ -->
+<div class="tab-content" id="tab3">
+  <div class="sec-title">🧪 血液成分与功能</div>
+
+  <div class="highlight-box">血液离心后分三层：上层淡黄色=血浆（55%）| 中层白膜=白细胞+血小板（&lt;1%）| 下层红色=红细胞（~45%，血细胞比容）</div>
+
+  <div class="flip-grid">
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">💧</span><span class="label">血浆</span><span class="hint">55%，淡黄色液体</span></div>
+        <div class="flip-back">
+          <strong>💧 血浆（plasma）</strong>
+          90%水 + 7%蛋白质 + 溶质。<br>
+          三大血浆蛋白：<br>
+          ① <b>白蛋白</b>——维持血浆胶体渗透压（最多）<br>
+          ② <b>球蛋白</b>——抗体（免疫球蛋白）<br>
+          ③ <b>纤维蛋白原</b>——凝血（→纤维蛋白）<br>
+          还运输：激素、营养、代谢废物（尿素）。
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">🔴</span><span class="label">红细胞</span><span class="hint">~45%，运氧主角</span></div>
+        <div class="flip-back">
+          <strong>🔴 红细胞（RBC / erythrocyte）</strong>
+          哺乳动物红细胞<b>无核、无线粒体</b>——不是退化，是<b>功能特化</b>：<br>
+          ①腾出空间装更多<b>血红蛋白（Hb）</b><br>
+          ②无线粒体→自身不消耗运输的O₂（靠无氧酵解供能）<br>
+          双凹圆盘形→增大表面积+可变形通过窄毛细血管。<br>
+          寿命~120天，由骨髓持续生成（需铁+EPO+叶酸+B₁₂）。
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">⚪</span><span class="label">白细胞</span><span class="hint">&lt;1%，免疫防线</span></div>
+        <div class="flip-back">
+          <strong>⚪ 白细胞（WBC / leukocyte）</strong>
+          分五类：<br>
+          <b>粒细胞</b>（含颗粒）：中性粒（杀菌主力）、嗜酸粒（抗寄生虫/过敏）、嗜碱粒（释放组胺）<br>
+          <b>无粒细胞</b>：淋巴细胞（T/B细胞—特异性免疫）、单核细胞（→巨噬细胞—吞噬）<br>
+          能从毛细血管<b>钻出</b>（血细胞渗出 diapedesis）到组织。
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">🩹</span><span class="label">血小板</span><span class="hint">止血碎片</span></div>
+        <div class="flip-back">
+          <strong>🩹 血小板（platelet / thrombocyte）</strong>
+          不是完整细胞——是<b>巨核细胞胞质脱落</b>的碎片。<br>
+          无核，但含线粒体和颗粒。<br>
+          功能：①血管损伤时<b>黏附+聚集</b>→形成血小板栓 ②释放凝血因子→启动<b>凝血级联</b>→纤维蛋白网形成血凝块。<br>
+          寿命~8-10天。
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">🫁</span><span class="label">血红蛋白</span><span class="hint">Hb: O₂+CO₂运输</span></div>
+        <div class="flip-back">
+          <strong>🫁 血红蛋白（Hb）</strong>
+          每个红细胞含~2.5亿个Hb分子。<br>
+          每个Hb含4个<b>血红素</b>（含Fe²⁺），可结合4个O₂。<br>
+          Hb+O₂ ⇌ HbO₂（氧合血红蛋白，鲜红）—在肺<br>
+          HbO₂ ⇌ Hb+O₂——在组织<br>
+          也运输~20%的CO₂（氨基甲酸血红蛋白）。
+        </div>
+      </div>
+    </div>
+    <div class="flip-card" onclick="this.classList.toggle('flipped')">
+      <div class="flip-inner">
+        <div class="flip-front"><span class="emoji">🦴</span><span class="label">血细胞的生成</span><span class="hint">造血干细胞→各种血细胞</span></div>
+        <div class="flip-back">
+          <strong>🦴 造血（hematopoiesis）</strong>
+          所有血细胞都来自骨髓中的<b>造血干细胞（HSC）</b>。<br>
+          分化路径：<br>
+          髓系→红细胞、血小板、粒细胞、单核细胞<br>
+          淋巴系→淋巴细胞<br>
+          <b>EPO</b>（促红细胞生成素，肾分泌）→刺激红细胞生成。<br>
+          高原低氧→EPO↑→红细胞↑。
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB 4: 体循环+肺循环 ═══ -->
+<div class="tab-content" id="tab4">
+  <div class="sec-title">🔄 体循环 + 肺循环——双环串联的物流网</div>
+
+  <div class="compare-row">
+    <div class="compare-card card-red">
+      <span class="animal-icon">🔴</span>
+      <h4>体循环（大循环）</h4>
+      <p><b>路径：</b>左心室→主动脉→全身动脉→毛细血管→全身静脉→上下腔静脉→右心房<br>
+      <b>功能：</b>把O₂+营养送给全身细胞，带走CO₂+废物<br>
+      <b>压力：</b>高压（收缩压~120 mmHg）——需要厚壁动脉<br>
+      <b>路程：</b>长——需克服全身血管阻力</p>
+    </div>
+    <div class="compare-card card-blue">
+      <span class="animal-icon">🔵</span>
+      <h4>肺循环（小循环）</h4>
+      <p><b>路径：</b>右心室→肺动脉→肺毛细血管→肺静脉→左心房<br>
+      <b>功能：</b>在肺泡处释放CO₂，装载O₂<br>
+      <b>压力：</b>低压（~25/8 mmHg）——防止损伤肺泡毛细血管<br>
+      <b>路程：</b>短——仅经过肺部</p>
+    </div>
+  </div>
+
+  <div class="highlight-box" style="margin-top:12px;">
+    ⚠️ <b>核心反直觉点：</b>肺动脉里流的是<b>缺氧血</b>（蓝色），肺静脉里流的是<b>含氧血</b>（红色）。<br>
+    动/静脉的定义不是"含氧/缺氧"——而是"离心/回心"。口诀：<b>离心动，回心静。</b>
+  </div>
+
+  <div class="info-box accent-red" style="margin-top:10px;">
+    <h4>🔴 两条循环的串联关系</h4>
+    <p>体循环和肺循环是<b>串联</b>——血液从左心室出发→体循环→右心→肺循环→回到左心室。两个泵站（左室+右室）同时工作，输出量必须匹配——否则血液会淤积在其中一个循环中（左心衰→肺淤血；右心衰→体循环淤血/水肿）。心脏不是两个独立的泵——是<b>串联协同</b>的双泵。</p>
+  </div>
+</div>
+
+<!-- ═══ TAB 5: 血管结构 ═══ -->
+<div class="tab-content" id="tab5">
+  <div class="sec-title">🌊 血管三层结构——从高压干线到交换界面</div>
+
+  <table class="data-table">
+    <thead><tr><th>血管类型</th><th>壁厚</th><th>弹性</th><th>管径</th><th>总横截面积</th><th>血流速度</th><th>功能</th></tr></thead>
+    <tbody>
+      <tr><td><b>大动脉</b></td><td>极厚</td><td>高</td><td>大</td><td>小</td><td>快</td><td>高压输送干线（弹性动脉=Windkessel效应缓冲压力）</td></tr>
+      <tr><td><b>小动脉</b></td><td>厚（平滑肌多）</td><td>中</td><td>中</td><td>—</td><td>中</td><td><b>阻力血管</b>——收缩/舒张调控血流分布</td></tr>
+      <tr><td><b>毛细血管</b></td><td>极薄（仅单层内皮）</td><td>低</td><td>极小(5-10μm)</td><td>极大（~6000m²）</td><td>极慢</td><td><b>交换界面</b>——O₂/CO₂/营养/废物的扩散界面</td></tr>
+      <tr><td><b>小静脉→大静脉</b></td><td>薄</td><td>中</td><td>变大</td><td>—</td><td>加快</td><td><b>容量血管</b>——储存约70%循环血量；含静脉瓣防倒流</td></tr>
+    </tbody>
+  </table>
+
+  <div class="box-row">
+    <div class="info-box accent-orange">
+      <h4>📐 关键原理一：截面积↑→流速↓</h4>
+      <p>毛细血管总横截面积是主动脉的<b>~800倍</b>→血流速度从主动脉的30cm/s骤降至毛细血管的0.03cm/s。<b>缓慢的流速是物质交换的前提</b>——太快了来不及扩散。</p>
+    </div>
+    <div class="info-box accent-green">
+      <h4>🔙 关键原理二：静脉瓣</h4>
+      <p>静脉（尤其下肢）内壁有半月形<b>静脉瓣</b>——防止血液倒流。四肢骨骼肌收缩挤压静脉→瓣膜保证血只向心脏方向流。久站不动→肌肉泵停工→下肢静脉压升高→水肿/静脉曲张。</p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TAB 6: 心脏周期 ═══ -->
+<div class="tab-content" id="tab6">
+  <div class="sec-title">⏱️ 心脏周期——收缩与舒张的节律</div>
+
+  <div class="compare-row">
+    <div class="compare-card card-red">
+      <span class="animal-icon">💥</span>
+      <h4>收缩期（systole）</h4>
+      <p>心室收缩→房室瓣<b>关闭</b>（"咚/lub"）→动脉瓣<b>打开</b>→血液射入主动脉+肺动脉。<br>
+      左室压力升至~120mmHg。<br>
+      射血分数：每搏输出量÷舒张末容积≈60%。</p>
+    </div>
+    <div class="compare-card card-blue">
+      <span class="animal-icon">💤</span>
+      <h4>舒张期（diastole）</h4>
+      <p>心室舒张→动脉瓣<b>关闭</b>（"嗒/dub"）→房室瓣<b>打开</b>→血液从心房<b>被动</b>流入心室。<br>
+      ⚠️ <b>关键误解：</b>心室充盈80%是<b>被动</b>流入——静脉压把血推进放松的心室。心房收缩只贡献最后20%。心脏舒张不是"主动吸入"。</p>
+    </div>
+  </div>
+
+  <div class="highlight-box" style="margin-top:12px;">
+    ⏱️ 一个心动周期~0.8s（心率75次/分）：心房收缩0.1s → 心室收缩0.3s → 全心舒张0.4s。<br>
+    心脏一生跳动约30亿次——中间不停歇。舒张期的"休息"不是心脏停工——是心室在<b>被动充盈</b>。
+  </div>
+
+  <div class="box-row">
+    <div class="info-box accent-blue">
+      <h4>🩺 心音来源</h4>
+      <p>"咚（lub）"= 房室瓣关闭（收缩期开始）<br>"嗒（dub）"= 动脉瓣关闭（舒张期开始）<br><b>不是心肌收缩的声音</b>——是瓣膜关闭的振动。心杂音=瓣膜关闭不全或狭窄导致的血流湍流。</p>
+    </div>
+    <div class="info-box accent-green">
+      <h4>⚡ 自主节律</h4>
+      <p>离体心脏仍可跳动——窦房结有<b>自律性</b>（自动有节律兴奋）。自主神经只<b>调节</b>心率（交感↑、副交感↓），不是发动心跳。心跳的节律来自心肌本身——神经系统只管踩油门或刹车。</p>
+    </div>
+    <div class="info-box accent-orange">
+      <h4>💡 核心口诀</h4>
+      <p>收缩=泵血（主动耗能）<br>舒张=充盈（被动，靠静脉回流压力）<br>心音=瓣膜关闭声<br>心率快慢=交感/副交感的平衡</p>
+    </div>
+  </div>
+</div>
+
+<script>
+function switchTab(idx) {
+  document.querySelectorAll('.tab-nav button').forEach(function(b,i) { b.classList.toggle('active', i===idx); });
+  document.querySelectorAll('.tab-content').forEach(function(t,i) { t.classList.toggle('active', i===idx); });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
